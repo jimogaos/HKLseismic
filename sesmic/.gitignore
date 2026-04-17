@@ -1,1 +1,5 @@
 .worktrees/
+__pycache__/
+workspace_storage/
+geophysics_workspace.db
+*.pyc

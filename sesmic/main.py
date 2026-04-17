@@ -252,12 +252,12 @@ RENDER_BACKEND_POLICY = apply_pyqtgraph_render_policy(
     prefer_gpu=False,
 )
 
-STRATIGRAPHY_LABEL = "鍦拌川鍒嗗眰"
+STRATIGRAPHY_LABEL = "地质分层"
 
-SEISMIC_HORIZON_LABEL = "鍦伴渿灞備綅"
-SEISMIC_HORIZON_IMPORT_ACTION_TEXT = "瀵煎叆鍦伴渿灞備綅鏁版嵁"
-SEISMIC_HORIZON_PREVIEW_TITLE = "鍦伴渿灞備綅鍥惧舰鏄剧ず"
-SEISMIC_WAVELET_LABEL = "鍦伴渿瀛愭尝"
+SEISMIC_HORIZON_LABEL = "地震层位"
+SEISMIC_HORIZON_IMPORT_ACTION_TEXT = "导入地震层位数据"
+SEISMIC_HORIZON_PREVIEW_TITLE = "地震层位图形显示"
+SEISMIC_WAVELET_LABEL = "地震子波"
 TREE_CATEGORY_BATCH_SIZE = 80
 LAYER_PERF_DEBUG_ENABLED = str(os.environ.get("SEGY_VIEWER_LAYER_DEBUG", "")).strip().lower() in {
     "1",
@@ -274,7 +274,7 @@ DATASET_META = {
         "color": "#2E86DE",
     },
     "seismic_slice": {
-        "label": "鍦伴渿鍒囩墖",
+        "label": "地震切片",
         "table": "seismic_slices",
         "color": "#2874A6",
     },
@@ -284,7 +284,7 @@ DATASET_META = {
         "color": "#C0392B",
     },
     "well_location": {
-        "label": "浜曚綅淇℃伅",
+        "label": "井位信息",
         "table": "well_location_sets",
         "color": "#1ABC9C",
     },
@@ -294,7 +294,7 @@ DATASET_META = {
         "color": "#16A085",
     },
     "well_log": {
-        "label": "娴嬩簳鏁版嵁",
+        "label": "测井数据",
         "table": "well_logs",
         "color": "#10AC84",
     },
@@ -304,7 +304,7 @@ DATASET_META = {
         "color": "#7D6608",
     },
     "production": {
-        "label": "鐢熶骇鏁版嵁",
+        "label": "生产数据",
         "table": "production_data",
         "color": "#E67E22",
     },
@@ -340,7 +340,7 @@ STRATIGRAPHY_COLOR_PALETTE = (
     "#6C3483",
 )
 
-MERGED_WELL_TREE_LABEL = "娴嬩簳鏁版嵁"
+MERGED_WELL_TREE_LABEL = "测井数据"
 
 TREE_HIDDEN_DATASET_TYPES = {"well_trajectory", "well_log"}
 WELL_LOG_CURVE_MIME_TYPE = "application/x-seismic-well-log-curve"
@@ -4084,10 +4084,10 @@ def _open_crossline_cube_memmap(index_dir: str, mode: str = "r") -> tuple[np.mem
     cube_path = str(cache_meta.get("crossline_cube_path") or "").strip()
     shape_payload = cache_meta.get("shape")
     if not cube_path or not os.path.isfile(cube_path) or not isinstance(shape_payload, list) or len(shape_payload) != 3:
-        raise ValueError("瑜版挸澧犻崷浼存缚娴ｆ挾宸辩亸?Crossline 韫囶偊鈧喓绱︾€涙ǜ鈧?")
+        raise ValueError("Crossline 体缓存元数据无效。")
     cube_shape = tuple(int(max(_safe_int(value), 0) or 0) for value in shape_payload)
     if any(size <= 0 for size in cube_shape):
-        raise ValueError("Crossline 韫囶偊鈧喓绱︾€涙ê鏄傜€靛憡妫ら弫鍫涒偓?")
+        raise ValueError("Crossline 体缓存尺寸无效。")
     cube = np.memmap(
         cube_path,
         mode=mode,
@@ -4599,22 +4599,22 @@ def _build_seismic_index(
     crossline_field = int(notes_payload.get("crossline_field", 193))
 
     os.makedirs(index_dir, exist_ok=True)
-    emit_progress(0, "寤虹珛鍦伴渿绱㈠紩")
+    emit_progress(0, "建立地震索引")
     with segyio.open(segy_path, "r", ignore_geometry=True) as segy_file:
         trace_count = len(segy_file.trace)
         samples = np.asarray(segy_file.samples[:], dtype=np.float64)
         trace_indices = np.arange(trace_count, dtype=np.int64)
 
-        emit_progress(20, "璇诲彇Inline绱㈠紩")
+        emit_progress(20, "璇诲彇Inline索引")
         inline_values = np.asarray(segy_file.attributes(inline_field)[:], dtype=np.int64)
-        emit_progress(45, "璇诲彇Crossline绱㈠紩")
+        emit_progress(45, "璇诲彇Crossline索引")
         crossline_values = np.asarray(segy_file.attributes(crossline_field)[:], dtype=np.int64)
 
-    emit_progress(68, "鍐欏叆Inline绱㈠紩")
+    emit_progress(68, "写入Inline索引")
     inline_index_info = build_axis_lookup_index("inline", inline_values, crossline_values, trace_indices)
-    emit_progress(82, "鍐欏叆Crossline绱㈠紩")
+    emit_progress(82, "写入Crossline索引")
     crossline_index_info = build_axis_lookup_index("crossline", crossline_values, inline_values, trace_indices)
-    emit_progress(92, "鍐欏叆绱㈠紩鏂囦欢")
+    emit_progress(92, "写入索引文件")
     np.save(os.path.join(index_dir, "samples.npy"), samples.astype(np.float64))
 
     index_meta = {
@@ -4665,7 +4665,7 @@ def _build_seismic_memmap_index(
     cache_paths = _seismic_cache_paths(index_dir)
 
     os.makedirs(index_dir, exist_ok=True)
-    emit_progress(0, "姝ｅ湪鏋勫缓鍦伴渿缂撳瓨绱㈠紩")
+    emit_progress(0, "正在构建地震缓存索引")
     with segyio.open(segy_path, "r", ignore_geometry=True) as segy_file:
         trace_count = len(segy_file.trace)
         samples = np.asarray(segy_file.samples[:], dtype=np.float64)
@@ -4676,7 +4676,7 @@ def _build_seismic_memmap_index(
         crossline_values = np.asarray(segy_file.attributes(crossline_field)[:], dtype=np.int64)
 
         if x_field is not None and y_field is not None:
-            emit_progress(20, "姝ｅ湪璇诲彇鍦伴渿閬撳潗鏍囧ご")
+            emit_progress(20, "正在读取地震道坐标头")
             x_values = np.asarray(segy_file.attributes(int(x_field))[:], dtype=np.float64)
             y_values = np.asarray(segy_file.attributes(int(y_field))[:], dtype=np.float64)
             coord_scalar = float(segy_file.header[0].get(int(coord_scalar_field), 1)) if coord_scalar_field is not None else 1.0
@@ -4746,7 +4746,7 @@ def _build_seismic_memmap_index(
     np.save(cache_paths["trace_crossline_values_path"], unique_crossline_values.astype(np.int64))
     np.save(cache_paths["trace_x_values_path"], unique_x_values.astype(np.float64))
     np.save(cache_paths["trace_y_values_path"], unique_y_values.astype(np.float64))
-    emit_progress(86, "姝ｅ湪鏋勫缓澶氬垎杈ㄧ巼鍦伴渿浣撻噾瀛楀")
+    emit_progress(86, "正在构建多分辨率地震体金字塔")
     pyramid_descriptor = ChunkedSeismicVolumePyramidStore.build_from_level0(
         index_dir=index_dir,
         cube_path=cache_paths["cube_path"],
@@ -4814,7 +4814,7 @@ def _build_seismic_memmap_index(
     with open(cache_paths["cube_meta_path"], "w", encoding="utf-8") as meta_file:
         json.dump(index_meta, meta_file, ensure_ascii=False, indent=2)
 
-    emit_progress(100, "鍦伴渿缂撳瓨绱㈠紩鏋勫缓瀹屾垚")
+    emit_progress(100, "地震缓存索引构建完成")
     return {
         "index_dir": index_dir,
         "index_meta_path": os.path.join(index_dir, "index_meta.json"),
@@ -4856,7 +4856,7 @@ def _build_seismic_memmap_index(
     with open(os.path.join(index_dir, "index_meta.json"), "w", encoding="utf-8") as meta_file:
         json.dump(index_meta, meta_file, ensure_ascii=False, indent=2)
 
-    emit_progress(100, "鍦伴渿绱㈠紩瀹屾垚")
+    emit_progress(100, "地震索引完成")
     return {
         "index_dir": index_dir,
         "index_meta_path": os.path.join(index_dir, "index_meta.json"),
@@ -5106,7 +5106,7 @@ def _extract_seismic_slice_from_horizon(
     inline_field = int(notes_payload.get("inline_field", 189))
     crossline_field = int(notes_payload.get("crossline_field", 193))
     index_dir = notes_payload.get("index_dir")
-    emit_progress(6, "姝ｅ湪鍑嗗鍦伴渿绱㈠紩")
+    emit_progress(6, "正在准备地震索引")
     resolved_index_dir = _ensure_inline_index(
         file_path,
         inline_field,
@@ -5115,7 +5115,7 @@ def _extract_seismic_slice_from_horizon(
         progress_callback=lambda value, message: emit_progress(6 + int(value * 0.12), message),
     )
 
-    emit_progress(20, "姝ｅ湪璇诲彇鍦伴渿缃戞牸鍧愭爣")
+    emit_progress(20, "正在读取地震网格坐标")
     inline_numbers = np.load(os.path.join(resolved_index_dir, "inline_numbers.npy"), mmap_mode="r")
     inline_offsets = np.load(os.path.join(resolved_index_dir, "inline_offsets.npy"), mmap_mode="r")
     inline_counts = np.load(os.path.join(resolved_index_dir, "inline_counts.npy"), mmap_mode="r")
@@ -5136,7 +5136,7 @@ def _extract_seismic_slice_from_horizon(
         bounds_margin = max(inline_spacing * 2.0, crossline_spacing * 2.0, 3.0)
         grid_transform = _build_xy_to_grid_transform(dict(seismic_dataset))
 
-        emit_progress(28, "姝ｅ湪璇诲彇灞備綅鏁版嵁")
+        emit_progress(28, "正在读取层位数据")
         horizon_points = _load_horizon_points(dict(horizon_dataset))
         if not horizon_points:
             raise ValueError("Selected horizon has no usable point data.")
@@ -5169,7 +5169,7 @@ def _extract_seismic_slice_from_horizon(
         if len(accumulators) < 3:
             raise ValueError("Too few valid horizon control points on the selected seismic volume.")
 
-        emit_progress(44, "姝ｅ湪鎻掑€煎眰浣嶆椂闂撮潰")
+        emit_progress(44, "正在插值层位时间面")
         surface_grid = np.full((inline_axis.size, crossline_axis.size), np.nan, dtype=np.float64)
         for (inline_position, crossline_position), z_values in accumulators.items():
             surface_grid[int(inline_position), int(crossline_position)] = float(sum(z_values) / len(z_values))
@@ -5205,7 +5205,7 @@ def _extract_seismic_slice_from_horizon(
                 row_target_ms = np.asarray(target_time_grid[inline_position, matched_cross_positions], dtype=np.float64)
                 valid_time_mask = np.isfinite(row_target_ms)
                 if not np.any(valid_time_mask):
-                    emit_progress(52 + int(42 * ((inline_position + 1) / total_inlines)), "姝ｅ湪鎶藉彇鍦伴渿鍒囩墖")
+                    emit_progress(52 + int(42 * ((inline_position + 1) / total_inlines)), "正在抽取地震切片")
                     continue
 
                 target_times = row_target_ms[valid_time_mask]
@@ -5227,7 +5227,7 @@ def _extract_seismic_slice_from_horizon(
                     row_values[valid_sample_mask] = ((1.0 - alpha) * base_values + alpha * next_values).astype(np.float32)
 
                 values_grid[inline_position, matched_cross_positions[valid_time_mask]] = row_values
-                emit_progress(52 + int(42 * ((inline_position + 1) / total_inlines)), "姝ｅ湪鎶藉彇鍦伴渿鍒囩墖")
+                emit_progress(52 + int(42 * ((inline_position + 1) / total_inlines)), "正在抽取地震切片")
 
         valid_value_mask = np.isfinite(values_grid)
         if not np.any(valid_value_mask):
@@ -5288,7 +5288,7 @@ def _extract_seismic_slice_at_time(
     inline_field = int(notes_payload.get("inline_field", 189))
     crossline_field = int(notes_payload.get("crossline_field", 193))
     index_dir = notes_payload.get("index_dir")
-    emit_progress(6, "姝ｅ湪鍑嗗鍦伴渿绱㈠紩")
+    emit_progress(6, "正在准备地震索引")
     resolved_index_dir = _ensure_inline_index(
         file_path,
         inline_field,
@@ -5297,7 +5297,7 @@ def _extract_seismic_slice_at_time(
         progress_callback=lambda value, message: emit_progress(6 + int(value * 0.12), message),
     )
 
-    emit_progress(20, "姝ｅ湪璇诲彇鍦伴渿缃戞牸鍧愭爣")
+    emit_progress(20, "正在读取地震网格坐标")
     inline_numbers = np.load(os.path.join(resolved_index_dir, "inline_numbers.npy"), mmap_mode="r")
     inline_offsets = np.load(os.path.join(resolved_index_dir, "inline_offsets.npy"), mmap_mode="r")
     inline_counts = np.load(os.path.join(resolved_index_dir, "inline_counts.npy"), mmap_mode="r")
@@ -5321,7 +5321,7 @@ def _extract_seismic_slice_at_time(
                 f"Target time {target_time_ms:.1f} ms is outside seismic sample range {sample_min:.1f} ~ {sample_max:.1f} ms."
             )
 
-        emit_progress(30, "姝ｅ湪鏋勫缓鍥哄畾鏃堕棿鍒囩墖")
+        emit_progress(30, "正在构建固定时间切片")
         target_time_grid = np.full((inline_axis.size, crossline_axis.size), target_time_ms, dtype=np.float64)
 
         emit_progress(36, "Extracting fixed-time seismic slice")
@@ -5351,7 +5351,7 @@ def _extract_seismic_slice_at_time(
                 row_target_ms = np.asarray(target_time_grid[inline_position, matched_cross_positions], dtype=np.float64)
                 valid_time_mask = np.isfinite(row_target_ms)
                 if not np.any(valid_time_mask):
-                    emit_progress(36 + int(58 * ((inline_position + 1) / total_inlines)), "姝ｅ湪鎻愬彇鍥哄畾鏃堕棿鍒囩墖")
+                    emit_progress(36 + int(58 * ((inline_position + 1) / total_inlines)), "正在提取固定时间切片")
                     continue
 
                 target_times = row_target_ms[valid_time_mask]
@@ -5373,7 +5373,7 @@ def _extract_seismic_slice_at_time(
                     row_values[valid_sample_mask] = ((1.0 - alpha) * base_values + alpha * next_values).astype(np.float32)
 
                 values_grid[inline_position, matched_cross_positions[valid_time_mask]] = row_values
-                emit_progress(36 + int(58 * ((inline_position + 1) / total_inlines)), "姝ｅ湪鎻愬彇鍥哄畾鏃堕棿鍒囩墖")
+                emit_progress(36 + int(58 * ((inline_position + 1) / total_inlines)), "正在提取固定时间切片")
 
         valid_value_mask = np.isfinite(values_grid)
         if not np.any(valid_value_mask):
@@ -5429,13 +5429,13 @@ def _extract_seismic_slice_from_horizon(
     if _horizon_domain(dict(horizon_dataset)) != "time":
         raise ValueError("Only time-domain horizons are supported for seismic slice extraction.")
 
-    emit_progress(6, "姝ｅ湪鍑嗗鍦伴渿缂撳瓨绱㈠紩")
+    emit_progress(6, "正在准备地震缓存索引")
     resolved_index_dir, _cache_meta = _ensure_seismic_volume_cache(
         seismic_dataset,
         progress_callback=lambda value, message: emit_progress(6 + int(value * 0.12), message),
     )
 
-    emit_progress(20, "姝ｅ湪璇诲彇鍦伴渿缃戞牸鍧愭爣")
+    emit_progress(20, "正在读取地震网格坐标")
     inline_numbers, crossline_numbers, samples, trace_mask = _load_seismic_volume_arrays(resolved_index_dir)
     cube, _cube_meta = _open_seismic_cube_memmap(resolved_index_dir)
     crossline_cube = None
@@ -5455,7 +5455,7 @@ def _extract_seismic_slice_from_horizon(
         bounds_margin = max(inline_spacing * 2.0, crossline_spacing * 2.0, 3.0)
         grid_transform = _build_xy_to_grid_transform(dict(seismic_dataset))
 
-        emit_progress(28, "姝ｅ湪璇诲彇灞備綅鏁版嵁")
+        emit_progress(28, "正在读取层位数据")
         horizon_points = _load_horizon_points(dict(horizon_dataset))
         if not horizon_points:
             raise ValueError("Selected horizon has no usable point data.")
@@ -5487,7 +5487,7 @@ def _extract_seismic_slice_from_horizon(
         if len(accumulators) < 3:
             raise ValueError("Too few valid horizon control points on the selected seismic volume.")
 
-        emit_progress(44, "姝ｅ湪鎻掑€煎眰浣嶆椂闂撮潰")
+        emit_progress(44, "正在插值层位时间面")
         surface_grid = np.full((inline_axis.size, crossline_axis.size), np.nan, dtype=np.float64)
         for (inline_position, crossline_position), z_values in accumulators.items():
             surface_grid[int(inline_position), int(crossline_position)] = float(sum(z_values) / len(z_values))
@@ -5510,7 +5510,7 @@ def _extract_seismic_slice_from_horizon(
             trace_matrix = np.asarray(cube[inline_position, valid_cross_positions, :], dtype=np.float32)
             row_values = _sample_trace_rows_at_positions(trace_matrix, row_sample_positions)
             values_grid[inline_position, valid_cross_positions] = row_values
-            emit_progress(52 + int(42 * ((inline_position + 1) / total_inlines)), "姝ｅ湪鎻愬彇鍦伴渿鍒囩墖")
+            emit_progress(52 + int(42 * ((inline_position + 1) / total_inlines)), "正在提取地震切片")
 
         valid_value_mask = np.isfinite(values_grid)
         if not np.any(valid_value_mask):
@@ -5558,13 +5558,13 @@ def _extract_seismic_slice_at_time(
             progress_callback(int(max(0, min(100, value))), str(message))
 
     _raise_background_task_cancelled(cancel_callback)
-    emit_progress(6, "姝ｅ湪鍑嗗鍦伴渿缂撳瓨绱㈠紩")
+    emit_progress(6, "正在准备地震缓存索引")
     resolved_index_dir, _cache_meta = _ensure_seismic_volume_cache(
         seismic_dataset,
         progress_callback=lambda value, message: emit_progress(6 + int(value * 0.12), message),
     )
 
-    emit_progress(20, "姝ｅ湪璇诲彇鍦伴渿缃戞牸鍧愭爣")
+    emit_progress(20, "正在读取地震网格坐标")
     inline_numbers, crossline_numbers, samples, trace_mask = _load_seismic_volume_arrays(resolved_index_dir)
     cube, _cube_meta = _open_seismic_cube_memmap(resolved_index_dir)
     crossline_cube = None
@@ -5585,7 +5585,7 @@ def _extract_seismic_slice_at_time(
                 f"Target time {target_time_ms:.1f} ms is outside seismic sample range {sample_min:.1f} ~ {sample_max:.1f} ms."
             )
 
-        emit_progress(30, "姝ｅ湪鏋勫缓鍥哄畾鏃堕棿鍒囩墖")
+        emit_progress(30, "正在构建固定时间切片")
         target_time_grid = np.full((inline_axis.size, crossline_axis.size), target_time_ms, dtype=np.float64)
 
         emit_progress(36, "Extracting fixed-time seismic slice")
@@ -5602,7 +5602,7 @@ def _extract_seismic_slice_at_time(
             trace_matrix = np.asarray(cube[inline_position, valid_cross_positions, :], dtype=np.float32)
             row_values = _sample_trace_rows_at_positions(trace_matrix, row_sample_positions)
             values_grid[inline_position, valid_cross_positions] = row_values
-            emit_progress(36 + int(58 * ((inline_position + 1) / total_inlines)), "姝ｅ湪鎻愬彇鍥哄畾鏃堕棿鍒囩墖")
+            emit_progress(36 + int(58 * ((inline_position + 1) / total_inlines)), "正在提取固定时间切片")
 
         valid_value_mask = np.isfinite(values_grid)
         if not np.any(valid_value_mask):
@@ -5729,10 +5729,10 @@ def _read_grouped_trace_section(
     secondary_positions = inline_index_array if prefer_crossline_groups else cross_index_array
     if use_crossline_cache:
         strategy_label = "crossline_cache"
-        strategy_text = "Crossline 缂撳瓨"
+        strategy_text = "Crossline 缓存"
     elif use_crossline_slices:
         strategy_label = "crossline_slice"
-        strategy_text = "Crossline 鍒囩墖"
+        strategy_text = "Crossline 切片"
     else:
         strategy_label = "inline"
         strategy_text = "Inline"
@@ -5795,7 +5795,7 @@ def _build_arbitrary_section_from_block(
         _raise_background_task_cancelled(cancel_callback)
         inline_indices = np.clip(np.rint(local_inline_positions).astype(np.int64), 0, int(cube_block.shape[0]) - 1)
         crossline_indices = np.clip(np.rint(local_crossline_positions).astype(np.int64), 0, int(cube_block.shape[1]) - 1)
-        emit_progress(12, "姝ｅ湪鎵ц nearest 棰勮閲囨牱")
+        emit_progress(12, "正在执行 nearest 预览閲囨牱")
         for trace_index in range(int(normalized_positions.shape[0])):
             if trace_index == 0 or trace_index % 64 == 0:
                 _raise_background_task_cancelled(cancel_callback)
@@ -5810,7 +5810,7 @@ def _build_arbitrary_section_from_block(
             if trace_index == int(normalized_positions.shape[0]) - 1 or trace_index == 0 or trace_index % 64 == 0:
                 emit_progress(
                     12 + int(round((trace_index + 1) * 88 / max(int(normalized_positions.shape[0]), 1))),
-                    "姝ｅ湪鎵ц nearest 棰勮閲囨牱",
+                    "正在执行 nearest 预览閲囨牱",
                 )
         return section
 
@@ -5931,7 +5931,7 @@ def _load_arbitrary_line_section_staged(
         inline_axis = np.asarray(inline_numbers, dtype=np.float64)
         crossline_axis = np.asarray(crossline_numbers, dtype=np.float64)
         sample_values = np.asarray(samples, dtype=np.float64, copy=True)
-        emit_progress(24, "绂绘暎浠绘剰绾块噰鏍风偣")
+        emit_progress(24, "离散任意线采样点")
         _raise_background_task_cancelled(cancel_callback)
         sample_positions = _sample_polyline_fractional_positions(
             path_points,
@@ -6019,10 +6019,10 @@ def _load_arbitrary_line_section(
         crossline_axis = crossline_numbers
         sample_values = np.asarray(samples, dtype=np.float64, copy=True)
 
-        emit_progress(26, "绂绘暎浠绘剰绾块噰鏍风偣")
+        emit_progress(26, "离散任意线采样点")
         sampled_pairs = _sample_polyline_grid_points(path_points, inline_axis, crossline_axis)
 
-        emit_progress(36, "瀹氫綅浠绘剰绾垮搴旈亾")
+        emit_progress(36, "定位任意线对应道")
         selected_inline_positions: list[int] = []
         selected_cross_positions: list[int] = []
         selected_inline_values: list[float] = []
@@ -6054,7 +6054,7 @@ def _load_arbitrary_line_section(
             selected_cross_positions.append(int(selected_cross_position))
             selected_inline_values.append(float(inline_axis[inline_position]))
             selected_crossline_values.append(float(crossline_axis[selected_cross_position]))
-            emit_progress(36 + int(18 * (pair_index / total_pairs)), "瀹氫綅浠绘剰绾垮搴旈亾")
+            emit_progress(36 + int(18 * (pair_index / total_pairs)), "定位任意线对应道")
 
         if len(selected_inline_positions) < 2:
             raise ValueError("Arbitrary line does not match enough seismic traces.")
@@ -7195,18 +7195,18 @@ def _convert_dt_curve_to_velocity_mps(values: np.ndarray, unit_text: str) -> tup
 
     if "m/s" in normalized_unit or "mps" in normalized_unit:
         velocity = array.astype(np.float64, copy=True)
-        return velocity, "閫熷害鏇茬嚎"
+        return velocity, "閫熷害曲线"
     if "ft/s" in normalized_unit or "fps" in normalized_unit:
         velocity = array.astype(np.float64, copy=True) * 0.3048
-        return velocity, "鑻卞昂閫熷害鏇茬嚎"
+        return velocity, "鑻卞昂閫熷害曲线"
     if "us/m" in normalized_unit or "usm" in normalized_unit:
         with np.errstate(divide="ignore", invalid="ignore"):
             velocity = 1.0e6 / array
-        return velocity, "寰姣忕背鏃跺樊鏇茬嚎"
+        return velocity, "寰姣忕背鏃跺樊曲线"
     if "ms/m" in normalized_unit:
         with np.errstate(divide="ignore", invalid="ignore"):
             velocity = 1.0e3 / array
-        return velocity, "姣姣忕背鏃跺樊鏇茬嚎"
+        return velocity, "姣姣忕背鏃跺樊曲线"
     if "us/ft" in normalized_unit or "usft" in normalized_unit or not normalized_unit:
         with np.errstate(divide="ignore", invalid="ignore"):
             velocity = 304800.0 / array
@@ -7214,10 +7214,10 @@ def _convert_dt_curve_to_velocity_mps(values: np.ndarray, unit_text: str) -> tup
 
     if median_value >= 800.0:
         velocity = array.astype(np.float64, copy=True)
-        return velocity, "鎺ㄦ柇涓洪€熷害鏇茬嚎"
+        return velocity, "鎺ㄦ柇涓洪€熷害曲线"
     with np.errstate(divide="ignore", invalid="ignore"):
         velocity = 304800.0 / array
-    return velocity, "鎺ㄦ柇涓哄井绉掓瘡鑻卞昂鏃跺樊鏇茬嚎"
+    return velocity, "鎺ㄦ柇涓哄井绉掓瘡鑻卞昂鏃跺樊曲线"
 
 
 def _convert_density_curve_to_gcc(values: np.ndarray, unit_text: str) -> tuple[np.ndarray, str]:
@@ -7227,9 +7227,9 @@ def _convert_density_curve_to_gcc(values: np.ndarray, unit_text: str) -> tuple[n
     median_value = float(np.median(finite_values)) if finite_values.size else 0.0
 
     if "kg/m3" in normalized_unit or "kgm3" in normalized_unit:
-        return array / 1000.0, "鍗冨厠姣忕珛鏂圭背瀵嗗害鏇茬嚎"
+        return array / 1000.0, "千克每立方米密度曲线"
     if "g/cc" in normalized_unit or "g/cm3" in normalized_unit or "gcc" in normalized_unit:
-        return array.astype(np.float64, copy=True), "鍏嬫瘡绔嬫柟鍘樼背瀵嗗害鏇茬嚎"
+        return array.astype(np.float64, copy=True), "克每立方厘米密度曲线"
     if median_value > 20.0:
         return array / 1000.0, "Inferred density curve (kg/m3)"
     return array.astype(np.float64, copy=True), "Inferred density curve (g/cc)"
@@ -7368,7 +7368,7 @@ def _load_nearest_trace_for_well(
         raise ValueError("Current well cannot be projected into the selected seismic grid.")
 
     projected_inline, projected_crossline = projected
-    emit_progress(38, "姝ｅ湪璇诲彇鍦伴渿绱㈠紩鏁版嵁")
+    emit_progress(38, "正在读取地震索引数据")
     inline_numbers = np.load(os.path.join(resolved_index_dir, "inline_numbers.npy"), mmap_mode="r")
     inline_offsets = np.load(os.path.join(resolved_index_dir, "inline_offsets.npy"), mmap_mode="r")
     inline_counts = np.load(os.path.join(resolved_index_dir, "inline_counts.npy"), mmap_mode="r")
@@ -7421,7 +7421,7 @@ def _load_nearest_trace_for_well(
                 best_match = candidate
             emit_progress(
                 50 + int(20 * (candidate_index / max(len(candidate_positions), 1))),
-                "姝ｅ湪鍖归厤鏈€杩戜簳鏃佸湴闇囬亾",
+                "正在匹配最近井旁地震道",
             )
         if best_match is None:
             raise ValueError("No nearby seismic traces found around current well location.")
@@ -7478,7 +7478,7 @@ def _load_nearest_trace_for_well(
             kept_inline_values.append(float(gather_inline))
             emit_progress(
                 82 + int(16 * (gather_order / total_gather_count)),
-                "姝ｅ湪璇诲彇浜曚腑蹇冨湴闇囬亾闆嗗悎",
+                "正在读取井中心地震道集合",
             )
     gather_matrix = (
         np.asarray(gather_traces, dtype=np.float64)
@@ -7535,7 +7535,7 @@ def _load_nearest_trace_for_well(
             progress_callback(int(max(0, min(100, value))), message)
 
     _raise_background_task_cancelled(cancel_callback)
-    emit_progress(5, "姝ｅ湪鍑嗗浜曟梺鍦伴渿缂撳瓨")
+    emit_progress(5, "正在准备井旁地震缓存")
     resolved_index_dir, cache_meta = _ensure_seismic_volume_cache(
         dataset_payload,
         db=db,
@@ -7612,7 +7612,7 @@ def _load_nearest_trace_for_well(
 
             inline_spacing = _estimate_axis_spacing(inline_axis)
             crossline_spacing = _estimate_axis_spacing(crossline_axis)
-            emit_progress(40, "姝ｅ湪鍖归厤鏈€杩戜簳鏃佸湴闇囬亾")
+            emit_progress(40, "正在匹配最近井旁地震道")
             normalized_distance = np.hypot(
                 (np.asarray(trace_inline_values, dtype=np.float64) - float(projected_inline)) / max(inline_spacing, 1.0e-6),
                 (np.asarray(trace_crossline_values, dtype=np.float64) - float(projected_crossline)) / max(crossline_spacing, 1.0e-6),
@@ -7724,8 +7724,8 @@ def _prepare_well_tie_curve_inputs(
 
     if density_curve is None:
         density_gcc = np.full(dt_depth.shape, max(float(constant_density_gcc), 0.1), dtype=np.float64)
-        density_source = "甯告暟瀵嗗害"
-        density_name = "甯告暟瀵嗗害"
+        density_source = "常数密度"
+        density_name = "常数密度"
         density_unit = "g/cc"
     else:
         density_depth = np.asarray(density_curve.get("depth", []), dtype=np.float64).reshape(-1)
@@ -7884,7 +7884,7 @@ def _compute_well_tie_result(
             progress_callback(int(max(0, min(100, value))), message)
 
     _raise_background_task_cancelled(cancel_callback)
-    emit_progress(8, "姝ｅ湪鏁寸悊娴嬩簳鏇茬嚎")
+    emit_progress(8, "正在整理测井曲线")
     curve_inputs = _prepare_well_tie_curve_inputs(
         dt_curve,
         density_curve,
@@ -7892,7 +7892,7 @@ def _compute_well_tie_result(
     )
 
     _raise_background_task_cancelled(cancel_callback)
-    emit_progress(28, "姝ｅ湪鏋勫缓鏃舵繁鍏崇郴")
+    emit_progress(28, "正在构建时深关系")
     depth = np.asarray(curve_inputs["depth_m"], dtype=np.float64)
     dt_values = np.asarray(curve_inputs["dt_values"], dtype=np.float64)
     dt_name = str(curve_inputs.get("dt_name") or "DT")
@@ -7917,7 +7917,7 @@ def _compute_well_tie_result(
 
     _raise_background_task_cancelled(cancel_callback)
     if isinstance(saved_wavelet_payload, dict) and saved_wavelet_payload:
-        emit_progress(55, "姝ｅ湪閲嶉噰鏍峰凡淇濆瓨鍦伴渿瀛愭尝")
+        emit_progress(55, "正在重采样已保存地震子波")
         saved_wavelet = np.asarray(saved_wavelet_payload.get("wavelet", []), dtype=np.float64)
         saved_wavelet_time_ms = np.asarray(saved_wavelet_payload.get("wavelet_time_ms", []), dtype=np.float64)
         if saved_wavelet.size == 0:
@@ -7965,10 +7965,10 @@ def _compute_well_tie_result(
         wavelet_dataset_name = str(saved_wavelet_payload.get("dataset_name") or "")
         wavelet_method_label = str(saved_wavelet_payload.get("extraction_method_label") or "")
     else:
-        emit_progress(55, "姝ｅ湪鐢熸垚鍚堟垚璁板綍")
+        emit_progress(55, "正在生成合成记录")
         wavelet_time_ms, wavelet = _build_ricker_wavelet(sample_interval_ms, dominant_frequency_hz, wavelet_length_ms)
         wavelet_source_mode = "ricker"
-        wavelet_source_label = "Ricker瀛愭尝"
+        wavelet_source_label = "Ricker子波"
         wavelet_dataset_id = 0
         wavelet_dataset_name = ""
         wavelet_method_label = "Ricker"
@@ -8005,7 +8005,7 @@ def _compute_well_tie_result(
     )
 
     _raise_background_task_cancelled(cancel_callback)
-    emit_progress(96, "姝ｅ湪鏁寸悊鍚堟垚璁板綍缁撴灉")
+    emit_progress(96, "正在整理合成记录结果")
     return {
         "depth_m": depth,
         "time_ms": twt_ms,
@@ -8479,7 +8479,7 @@ def _load_statistical_seismic_trace_windows(
     if not file_path or not os.path.isfile(file_path):
         raise ValueError("Current seismic dataset has no usable SEGY file path.")
 
-    emit_progress(6, "姝ｅ湪鍑嗗鍦伴渿缁熻鎻愬彇杈撳叆")
+    emit_progress(6, "正在准备地震统计提取输入")
     with segyio.open(file_path, "r", ignore_geometry=True) as segy_file:
         trace_count = int(len(segy_file.trace))
         sample_axis = np.asarray(segy_file.samples[:], dtype=np.float64)
@@ -8571,7 +8571,7 @@ def _load_statistical_seismic_trace_windows(
             progress_callback(int(max(0, min(100, value))), str(message))
 
     _raise_background_task_cancelled(cancel_callback)
-    emit_progress(6, "姝ｅ湪鍑嗗鍦伴渿缁熻鎻愬彇杈撳叆")
+    emit_progress(6, "正在准备地震统计提取输入")
     resolved_index_dir, cache_meta = _ensure_seismic_volume_cache(
         seismic_dataset,
         progress_callback=lambda value, message: emit_progress(6 + int(value * 0.12), message),
@@ -8685,7 +8685,7 @@ def _compute_statistical_autocorrelation_wavelet_result(
 
     _raise_background_task_cancelled(cancel_callback)
     if progress_callback is not None:
-        progress_callback(74, "姝ｅ湪鎵ц鑷浉鍏虫硶缁熻瀛愭尝鎻愬彇")
+        progress_callback(74, "正在执行自相关法统计子波提取")
     wavelet = _estimate_zero_phase_wavelet_from_autocorrelation(
         flattened_trace,
         wavelet_sample_count,
@@ -8720,10 +8720,10 @@ def _compute_statistical_autocorrelation_wavelet_result(
         sample_interval_ms,
     )
     if progress_callback is not None:
-        progress_callback(97, "姝ｅ湪鏁寸悊鑷浉鍏虫硶鎻愬彇缁撴灉")
+        progress_callback(97, "正在整理自相关法提取结果")
     return {
         "extraction_method": "stat_autocorr",
-        "extraction_method_label": "鍦伴渿缁熻娉?鑷浉鍏虫硶",
+        "extraction_method_label": "地震统计法-自相关法",
         "wavelet_time_ms": (
             np.arange(wavelet_sample_count, dtype=np.float64) - float(wavelet_sample_count // 2)
         ) * sample_interval_ms,
@@ -8781,7 +8781,7 @@ def _compute_statistical_spectrum_matching_wavelet_result(
 
     _raise_background_task_cancelled(cancel_callback)
     if progress_callback is not None:
-        progress_callback(74, "姝ｅ湪鎵ц鎸箙璋卞尮閰嶆硶缁熻瀛愭尝鎻愬彇")
+        progress_callback(74, "正在执行振幅谱匹配法统计子波提取")
     fft_size = 1 << max(int(np.ceil(np.log2(float(max(trace_matrix.shape[1], wavelet_sample_count * 4))))), 3)
     amplitude_spectra = np.abs(np.fft.rfft(trace_matrix, n=fft_size, axis=1))
     average_spectrum = np.asarray(np.mean(amplitude_spectra, axis=0), dtype=np.float64)
@@ -8813,10 +8813,10 @@ def _compute_statistical_spectrum_matching_wavelet_result(
         matched_spectrum = matched_spectrum / matched_peak
     spectrum_residual = np.asarray(target_spectrum - matched_spectrum, dtype=np.float64)
     if progress_callback is not None:
-        progress_callback(97, "姝ｅ湪鏁寸悊鎸箙璋卞尮閰嶆硶鎻愬彇缁撴灉")
+        progress_callback(97, "正在整理振幅谱匹配法提取结果")
     return {
         "extraction_method": "stat_spectrum_match",
-        "extraction_method_label": "鍦伴渿缁熻娉?鎸箙璋卞尮閰嶆硶",
+        "extraction_method_label": "地震统计法-振幅谱匹配法",
         "wavelet_time_ms": (
             np.arange(wavelet_sample_count, dtype=np.float64) - float(wavelet_sample_count // 2)
         ) * sample_interval_ms,
@@ -8864,7 +8864,7 @@ def _compute_near_well_wavelet_result(
             progress_callback(int(max(0, min(100, value))), message)
 
     _raise_background_task_cancelled(cancel_callback)
-    emit_progress(8, "姝ｅ湪鏁寸悊娴嬩簳鏇茬嚎")
+    emit_progress(8, "正在整理测井曲线")
     curve_inputs = _prepare_well_tie_curve_inputs(
         dt_curve,
         density_curve,
@@ -8872,7 +8872,7 @@ def _compute_near_well_wavelet_result(
     )
 
     _raise_background_task_cancelled(cancel_callback)
-    emit_progress(26, "姝ｅ湪鏋勫缓鏃舵繁鍏崇郴")
+    emit_progress(26, "正在构建时深关系")
     depth = np.asarray(curve_inputs["depth_m"], dtype=np.float64)
     dt_values = np.asarray(curve_inputs["dt_values"], dtype=np.float64)
     dt_name = str(curve_inputs.get("dt_name") or "DT")
@@ -8895,7 +8895,7 @@ def _compute_near_well_wavelet_result(
     sample_interval_ms = float(seismic_inputs.get("sample_interval_ms") or 2.0)
 
     _raise_background_task_cancelled(cancel_callback)
-    emit_progress(46, "姝ｅ湪鐢熸垚鍙嶅皠绯绘暟搴忓垪")
+    emit_progress(46, "正在鐢熸垚鍙嶅皠绯绘暟搴忓垪")
     reflectivity_series = _build_reflectivity_series_on_seismic_axis(
         reflection_time_ms,
         reflectivity,
@@ -8922,7 +8922,7 @@ def _compute_near_well_wavelet_result(
             raise ValueError("Custom window does not overlap the well/seismic shared range.")
 
     _raise_background_task_cancelled(cancel_callback)
-    emit_progress(58, "姝ｅ湪鏋勫缓浜曢渿鑱斿悎鎻愬彇鏃剁獥")
+    emit_progress(58, "正在构建井震联合提取时窗")
     extraction_mask = (
         (seismic_samples_ms >= extraction_top)
         & (seismic_samples_ms <= extraction_bottom)
@@ -8992,7 +8992,7 @@ def _compute_near_well_wavelet_result(
     )
 
     _raise_background_task_cancelled(cancel_callback)
-    emit_progress(97, "姝ｅ湪鏁寸悊浜曢渿鑱斿悎纭畾缁撴灉")
+    emit_progress(97, "正在整理井震联合确定结果")
     return {
         "depth_m": depth,
         "time_ms": twt_ms,
@@ -9094,7 +9094,7 @@ def _default_section_color_settings(section: np.ndarray) -> dict:
         level_min = -amplitude
         level_max = amplitude
     return {
-        "preset": "钃濈櫧绾?,
+        "preset": "钃濈櫧绾?",
         "reversed": False,
         "color_count": 256,
         "opacity": 100,
@@ -9116,7 +9116,7 @@ def _normalize_section_color_settings(section: np.ndarray, settings: dict | None
     merged_settings = _default_section_color_settings(section)
     if isinstance(settings, dict):
         merged_settings.update(settings)
-    merged_settings["preset"] = str(merged_settings.get("preset", "钃濈櫧绾?))
+    merged_settings["preset"] = str(merged_settings.get("preset", "钃濈櫧绾?"))
     merged_settings["reversed"] = bool(merged_settings.get("reversed", False))
     merged_settings["color_count"] = int(max(16, min(1024, int(merged_settings.get("color_count", 256)))))
     merged_settings["opacity"] = _normalize_opacity_percent(merged_settings.get("opacity", 100), default=100)
@@ -9188,7 +9188,7 @@ class SectionColorDialog(QDialog):
         preview_layout.addWidget(self.histogram_widget)
         root_layout.addLayout(preview_layout, 1)
 
-        controls_box = QGroupBox("棰滆壊绠＄悊")
+        controls_box = QGroupBox("颜色管理")
         controls_layout = QGridLayout(controls_box)
 
         controls_layout.addWidget(QLabel("鑹茶〃"), 0, 0)
@@ -9196,37 +9196,37 @@ class SectionColorDialog(QDialog):
         self.preset_combo.addItems(list(SECTION_COLORMAP_PRESETS.keys()))
         controls_layout.addWidget(self.preset_combo, 0, 1)
 
-        self.reverse_checkbox = QCheckBox("鍙嶈浆棰滆壊")
+        self.reverse_checkbox = QCheckBox("反转颜色")
         controls_layout.addWidget(self.reverse_checkbox, 1, 0, 1, 2)
 
-        controls_layout.addWidget(QLabel("棰滆壊鏁扮洰"), 2, 0)
+        controls_layout.addWidget(QLabel("颜色数目"), 2, 0)
         self.color_count_spin = QSpinBox()
         self.color_count_spin.setRange(16, 1024)
         self.color_count_spin.setSingleStep(16)
         controls_layout.addWidget(self.color_count_spin, 2, 1)
 
-        controls_layout.addWidget(QLabel("閫忔槑搴?), 3, 0)
+        controls_layout.addWidget(QLabel("Opacity"), 3, 0)
         self.opacity_spin = QSpinBox()
         self.opacity_spin.setRange(0, 100)
         self.opacity_spin.setSuffix("%")
         controls_layout.addWidget(self.opacity_spin, 3, 1)
 
-        controls_layout.addWidget(QLabel("鏈€灏忔尟骞?), 4, 0)
+        controls_layout.addWidget(QLabel("Min Amplitude"), 4, 0)
         self.min_spin = QDoubleSpinBox()
         self.min_spin.setDecimals(3)
         self.min_spin.setRange(self._spin_limit_min, self._spin_limit_max)
         controls_layout.addWidget(self.min_spin, 4, 1)
 
-        controls_layout.addWidget(QLabel("鏈€澶ф尟骞?), 5, 0)
+        controls_layout.addWidget(QLabel("Max Amplitude"), 5, 0)
         self.max_spin = QDoubleSpinBox()
         self.max_spin.setDecimals(3)
         self.max_spin.setRange(self._spin_limit_min, self._spin_limit_max)
         controls_layout.addWidget(self.max_spin, 5, 1)
 
-        self.reset_range_button = QPushButton("閲嶇疆鎸箙鑼冨洿")
+        self.reset_range_button = QPushButton("重置振幅范围")
         controls_layout.addWidget(self.reset_range_button, 6, 0, 1, 2)
 
-        self.current_value_label = QLabel("褰撳墠鑼冨洿锛?)
+        self.current_value_label = QLabel("Current range:")
         self.current_value_label.setStyleSheet("color: #5d6d7e;")
         self.current_value_label.setWordWrap(True)
         controls_layout.addWidget(self.current_value_label, 7, 0, 1, 2)
@@ -9235,8 +9235,8 @@ class SectionColorDialog(QDialog):
 
         button_row = QHBoxLayout()
         self.ok_button = QPushButton("纭畾")
-        self.cancel_button = QPushButton("鍙栨秷")
-        self.apply_button = QPushButton("搴旂敤")
+        self.cancel_button = QPushButton("取消")
+        self.apply_button = QPushButton("应用")
         button_row.addWidget(self.ok_button)
         button_row.addWidget(self.cancel_button)
         button_row.addWidget(self.apply_button)
@@ -9287,7 +9287,8 @@ class SectionColorDialog(QDialog):
         self.preview_image.setLookupTable(_build_section_lookup_table(settings))
         self.preview_image.setLevels((settings["level_min"], settings["level_max"]))
         self.current_value_label.setText(
-            f"褰撳墠鑼冨洿锛歿settings['level_min']:.3f} ~ {settings['level_max']:.3f}\n棰滆壊鏁扮洰锛歿settings['color_count']}  閫忔槑搴︼細{settings['opacity']}%"
+            f"Current range: {settings['level_min']:.3f} ~ {settings['level_max']:.3f}\n"
+            f"Colors: {settings['color_count']}  Opacity: {settings['opacity']}%"
         )
 
     def _update_levels_from_controls(self) -> None:
@@ -9324,13 +9325,6 @@ class SectionColorDialog(QDialog):
 
     def _accept_with_apply(self) -> None:
         self._emit_apply()
-        duplicate_well_count = int(metadata.get("duplicate_well_count", 0))
-        if duplicate_well_count > 0:
-            self.mapping_status.append(f"宸茶嚜鍔ㄨ繃婊ら噸澶嶄簳鍙?{duplicate_well_count} 鏉°€?)
-        self.accept()
-
-    def _accept_with_apply(self) -> None:
-        self._emit_apply()
         self.accept()
 
 
@@ -9351,17 +9345,17 @@ class WellLocationImportDialog(QDialog):
         self.parsed_rows: list[list[str]] = []
         self.preview_limit = 120
 
-        self.setWindowTitle("鏁版嵁瀵煎叆")
+        self.setWindowTitle("数据导入")
         self.resize(1080, 680)
 
         root_layout = QVBoxLayout(self)
 
         top_box = QGroupBox("璁剧疆")
         top_layout = QGridLayout(top_box)
-        top_layout.addWidget(QLabel("鏁版嵁鍚嶇О"), 0, 0)
+        top_layout.addWidget(QLabel("数据名称"), 0, 0)
         self.name_edit = QLineEdit(default_name)
         top_layout.addWidget(self.name_edit, 0, 1)
-        top_layout.addWidget(QLabel("婧愭枃浠?), 0, 2)
+        top_layout.addWidget(QLabel("源文件"), 0, 2)
         self.file_label = QLabel(os.path.basename(file_path))
         self.file_label.setToolTip(file_path)
         top_layout.addWidget(self.file_label, 0, 3)
@@ -9376,7 +9370,7 @@ class WellLocationImportDialog(QDialog):
         self.preview_table.horizontalHeader().setStretchLastSection(True)
         center_layout.addWidget(self.preview_table, 3)
 
-        side_box = QGroupBox("瀵煎叆璇存槑")
+        side_box = QGroupBox("导入说明")
         side_layout = QVBoxLayout(side_box)
         self.mapping_status = QTextEdit()
         self.mapping_status.setReadOnly(True)
@@ -9384,23 +9378,23 @@ class WellLocationImportDialog(QDialog):
         center_layout.addWidget(side_box, 1)
         root_layout.addLayout(center_layout, 1)
 
-        options_box = QGroupBox("瀵煎叆鎺у埗")
+        options_box = QGroupBox("导入控制")
         options_layout = QGridLayout(options_box)
 
-        self.template_edit_checkbox = QCheckBox("妯℃澘缂栬緫")
+        self.template_edit_checkbox = QCheckBox("模板缂栬緫")
         self.overwrite_radio = QRadioButton("瑕嗙洊")
-        self.append_radio = QRadioButton("杩藉姞")
+        self.append_radio = QRadioButton("追加")
         self.append_radio.setChecked(True)
         options_layout.addWidget(self.template_edit_checkbox, 0, 0)
         options_layout.addWidget(self.overwrite_radio, 0, 1)
         options_layout.addWidget(self.append_radio, 0, 2)
 
-        options_layout.addWidget(QLabel("鍒嗛殧绗﹀彿"), 1, 0)
+        options_layout.addWidget(QLabel("分隔符号"), 1, 0)
         self.tab_radio = QRadioButton("Tab閿?T)")
         self.space_radio = QRadioButton("绌烘牸(P)")
         self.comma_radio = QRadioButton("閫楀彿(C)")
-        self.semicolon_radio = QRadioButton("鍒嗗彿(M)")
-        self.other_radio = QRadioButton("鍏跺畠")
+        self.semicolon_radio = QRadioButton("分号(M)")
+        self.other_radio = QRadioButton("其它")
         self.other_delimiter_edit = QLineEdit()
         self.other_delimiter_edit.setMaximumWidth(80)
         self.tab_radio.setChecked(True)
@@ -9411,24 +9405,24 @@ class WellLocationImportDialog(QDialog):
         options_layout.addWidget(self.other_radio, 1, 5)
         options_layout.addWidget(self.other_delimiter_edit, 1, 6)
 
-        options_layout.addWidget(QLabel("鏁版嵁璧峰琛?), 2, 0)
+        options_layout.addWidget(QLabel("数据起始行"), 2, 0)
         self.start_row_spin = QSpinBox()
         self.start_row_spin.setRange(1, 100000)
         self.start_row_spin.setValue(2)
         options_layout.addWidget(self.start_row_spin, 2, 1)
 
-        options_layout.addWidget(QLabel("妯℃澘鍚嶇О"), 2, 2)
+        options_layout.addWidget(QLabel("模板名称"), 2, 2)
         self.template_combo = QComboBox()
         self.template_combo.setEditable(True)
         self.template_combo.addItems(sorted(self.templates.keys()))
         self.template_combo.setCurrentText("Well_Head_ASCII")
         options_layout.addWidget(self.template_combo, 2, 3, 1, 2)
-        self.save_template_button = QPushButton("淇濆瓨")
+        self.save_template_button = QPushButton("保存")
         self.save_template_button.setEnabled(False)
         options_layout.addWidget(self.save_template_button, 2, 5)
 
-        self.import_button = QPushButton("瀵煎叆")
-        self.cancel_button = QPushButton("鍙栨秷")
+        self.import_button = QPushButton("导入")
+        self.cancel_button = QPushButton("取消")
         options_layout.addWidget(self.import_button, 0, 5)
         options_layout.addWidget(self.cancel_button, 0, 6)
 
@@ -9532,7 +9526,7 @@ class WellLocationImportDialog(QDialog):
         if self.template_combo.findText(template_name) < 0:
             self.template_combo.addItem(template_name)
         self.template_combo.setCurrentText(template_name)
-        QMessageBox.information(self, "鎻愮ず", f"妯℃澘宸蹭繚瀛橈細{template_name}")
+        QMessageBox.information(self, "提示", f"模板已保存：{template_name}")
 
     def _refresh_preview(self) -> None:
         try:
@@ -9544,7 +9538,7 @@ class WellLocationImportDialog(QDialog):
         except Exception as exc:
             self.preview_table.setRowCount(0)
             self.preview_table.setColumnCount(0)
-            self.mapping_status.setPlainText(f"鏃犳硶璇诲彇鏂囦欢锛歕n{exc}")
+            self.mapping_status.setPlainText(f"无法读取文件锛歕n{exc}")
             return
 
         row_count = min(len(self.parsed_rows), self.preview_limit)
@@ -9572,7 +9566,7 @@ class WellLocationImportDialog(QDialog):
                     if field_key:
                         item.setBackground(QColor("#d9ecff"))
                         item.setForeground(QColor("#0b5394"))
-                        item.setToolTip(f"宸叉槧灏勪负锛歿_well_location_field_label(field_key)}")
+                        item.setToolTip(f"已映射为：{_well_location_field_label(field_key)}")
                 self.preview_table.setItem(row_index, column_index, item)
         if header_row_index < row_count:
             for column_index in range(column_count):
@@ -9581,7 +9575,7 @@ class WellLocationImportDialog(QDialog):
                     continue
                 header_value = self.parsed_rows[header_row_index][column_index] if column_index < len(self.parsed_rows[header_row_index]) else ""
                 if header_value:
-                    header_item.setToolTip(f"鍒楀悕: {header_value}")
+                    header_item.setToolTip(f"列名: {header_value}")
         self._update_preview_header_labels(column_count, header_row_index, row_count)
         self.preview_table.resizeColumnsToContents()
         self._update_mapping_status()
@@ -9624,15 +9618,15 @@ class WellLocationImportDialog(QDialog):
                 header_text = f"{column_index + 1}:{_well_location_field_label(field_key)}"
             header_item.setText(header_text)
 
-            tooltip_lines = [f"鍒?{column_index + 1}"]
+            tooltip_lines = [f"列{column_index + 1}"]
             if 0 <= header_row_index < row_count and header_row_index < len(self.parsed_rows):
                 header_values = self.parsed_rows[header_row_index]
                 header_value = header_values[column_index] if column_index < len(header_values) else ""
                 if header_value:
-                    tooltip_lines.append(f"鍘熷鍒楀悕: {header_value}")
+                    tooltip_lines.append(f"原始列名: {header_value}")
             if field_key:
-                tooltip_lines.append(f"褰撳墠鏄犲皠: {_well_location_field_label(field_key)}")
-            tooltip_lines.append("鐐瑰嚮琛ㄥご鎴栨爣棰樿鍙慨鏀规槧灏?)
+                tooltip_lines.append(f"当前映射: {_well_location_field_label(field_key)}")
+            tooltip_lines.append("点击表头或标题行可修改映射")
             header_item.setToolTip("\n".join(tooltip_lines))
 
     def _apply_column_mapping(self, column: int, selected_field: str | None) -> None:
@@ -9650,7 +9644,7 @@ class WellLocationImportDialog(QDialog):
 
     def _show_column_mapping_menu(self, column: int, popup_point) -> None:
         menu = QMenu(self)
-        clear_action = menu.addAction("娓呴櫎鏄犲皠")
+        clear_action = menu.addAction("清除映射")
         menu.addSeparator()
         action_to_field: dict[QAction, str] = {}
         for field_key, field_label in WELL_LOCATION_FIELD_OPTIONS:
@@ -9668,17 +9662,17 @@ class WellLocationImportDialog(QDialog):
 
     def _update_mapping_status(self) -> None:
         mapped_lines = [
-            f"鏁版嵁鍚嶇О锛歿self.name_edit.text().strip() or os.path.splitext(os.path.basename(self.file_path))[0]}",
-            f"鏂囦欢璺緞锛歿self.file_path}",
-            f"鍒嗛殧鏂瑰紡锛歿self._current_delimiter_mode()}",
-            f"鏁版嵁璧峰琛岋細{self.start_row_spin.value()}",
+            f"数据名称：{self.name_edit.text().strip() or os.path.splitext(os.path.basename(self.file_path))[0]}",
+            f"文件路径：{self.file_path}",
+            f"分隔方式：{self._current_delimiter_mode()}",
+            f"数据起始行：{self.start_row_spin.value()}",
             "",
-            "褰撳墠瀛楁鏄犲皠锛?,
+            "当前字段映射：",
         ]
         inverse_mapping: dict[str, int] = {}
         for column_index, field_key in sorted(self.column_mapping.items()):
             inverse_mapping[field_key] = column_index
-            mapped_lines.append(f"- 绗?{column_index + 1} 鍒?-> {_well_location_field_label(field_key)}")
+            mapped_lines.append(f"- 第{column_index + 1} 列-> {_well_location_field_label(field_key)}")
         missing_fields = [
             _well_location_field_label(field_key)
             for field_key in WELL_LOCATION_REQUIRED_FIELDS
@@ -9686,21 +9680,21 @@ class WellLocationImportDialog(QDialog):
         ]
         mapped_lines.append("")
         if missing_fields:
-            mapped_lines.append("缂哄皯蹇呭～瀛楁锛?)
+            mapped_lines.append("缺少必填字段：")
             mapped_lines.extend(f"- {label}" for label in missing_fields)
         else:
-            mapped_lines.append("蹇呭～瀛楁宸插畬鏁存槧灏勶紝鍙互瀵煎叆銆?)
+            mapped_lines.append("必填字段已完整映射，可以导入。")
         mapped_lines.append("")
-        mapped_lines.append("鎿嶄綔璇存槑锛氱偣鍑绘爣棰樿瀵瑰簲鍗曞厓鏍煎彲鎸囧畾瀛楁鍚箟銆?)
-        mapped_lines.append("涔熷彲浠ョ洿鎺ョ偣鍑昏〃澶村垪鍙凤紝鑷畾涔夊綋鍓嶅垪鐨勬槧灏勫瓧娈点€?)
+        mapped_lines.append("操作说明：点击标题行对应单元格可指定字段含义。")
+        mapped_lines.append("也可以直接点击表头列号，自定义当前列的映射字段。")
         if not missing_fields:
             try:
                 _records, metadata = self._build_import_rows()
                 mapped_lines.append("")
-                mapped_lines.append("瀵煎叆缁熻锛?)
-                mapped_lines.append(f"- 鍘熷鏁版嵁琛? {int(metadata.get('raw_row_count', 0))}")
+                mapped_lines.append("导入统计：")
+                mapped_lines.append(f"- 原始数据琛? {int(metadata.get('raw_row_count', 0))}")
                 mapped_lines.append(f"- 鏈夋晥浜曟暟: {int(metadata.get('well_count', 0))}")
-                mapped_lines.append(f"- 閲嶅浜曞彿: {int(metadata.get('duplicate_well_count', 0))}")
+                mapped_lines.append(f"- 重复井号: {int(metadata.get('duplicate_well_count', 0))}")
                 mapped_lines.append(f"- 绌虹櫧琛? {int(metadata.get('skipped_empty_row_count', 0))}")
             except Exception:
                 pass
@@ -9713,7 +9707,7 @@ class WellLocationImportDialog(QDialog):
         if item is None:
             return
         menu = QMenu(self)
-        clear_action = menu.addAction("娓呴櫎鏄犲皠")
+        clear_action = menu.addAction("清除映射")
         menu.addSeparator()
         action_to_field: dict[QAction, str] = {}
         for field_key, field_label in WELL_LOCATION_FIELD_OPTIONS:
@@ -9757,12 +9751,12 @@ class WellLocationImportDialog(QDialog):
 
     def _build_import_rows(self) -> tuple[list[dict], dict]:
         if not self.parsed_rows:
-            raise ValueError("褰撳墠鏂囦欢娌℃湁鍙鍏ユ暟鎹€?)
+            raise ValueError("当前文件没有可导入的数据。")
         inverse_mapping = {field_key: column_index for column_index, field_key in self.column_mapping.items()}
         missing_required = [field_key for field_key in WELL_LOCATION_REQUIRED_FIELDS if field_key not in inverse_mapping]
         if missing_required:
             missing_labels = ", ".join(_well_location_field_label(field_key) for field_key in missing_required)
-            raise ValueError(f"缂哄皯蹇呭～瀛楁鏄犲皠锛歿missing_labels}")
+            raise ValueError(f"缺少必填字段映射：{missing_labels}")
 
         start_index = max(0, int(self.start_row_spin.value()) - 1)
         records: list[dict] = []
@@ -9773,9 +9767,9 @@ class WellLocationImportDialog(QDialog):
             if not well_name and x_value is None and y_value is None:
                 continue
             if not well_name:
-                raise ValueError(f"绗?{row_number} 琛屼簳鍙蜂负绌恒€?)
+                raise ValueError(f"第 {row_number} 行井号为空。")
             if x_value is None or y_value is None:
-                raise ValueError(f"绗?{row_number} 琛屼簳鍙ｅ潗鏍囨棤鏁堛€?)
+                raise ValueError(f"第 {row_number} 行井口坐标无效。")
 
             record = {
                 "well_name": well_name,
@@ -9799,7 +9793,7 @@ class WellLocationImportDialog(QDialog):
             records.append(record)
 
         if not records:
-            raise ValueError("娌℃湁瑙ｆ瀽鍑哄彲瀵煎叆鐨勪簳浣嶈褰曘€?)
+            raise ValueError("没有解析出可导入的井位记录。")
 
         x_values = np.asarray([record["x"] for record in records], dtype=np.float64)
         y_values = np.asarray([record["y"] for record in records], dtype=np.float64)
@@ -9834,12 +9828,12 @@ class WellLocationImportDialog(QDialog):
 
     def _build_import_rows(self) -> tuple[list[dict], dict]:
         if not self.parsed_rows:
-            raise ValueError("褰撳墠鏂囦欢娌℃湁鍙鍏ョ殑鏁版嵁銆?)
+            raise ValueError("当前文件没有可导入的数据。")
         inverse_mapping = {field_key: column_index for column_index, field_key in self.column_mapping.items()}
         missing_required = [field_key for field_key in WELL_LOCATION_REQUIRED_FIELDS if field_key not in inverse_mapping]
         if missing_required:
             missing_labels = ", ".join(_well_location_field_label(field_key) for field_key in missing_required)
-            raise ValueError(f"缂哄皯蹇呭～瀛楁鏄犲皠锛歿missing_labels}")
+            raise ValueError(f"缺少必填字段映射：{missing_labels}")
 
         start_index = max(0, int(self.start_row_spin.value()) - 1)
         records: list[dict] = []
@@ -9858,9 +9852,9 @@ class WellLocationImportDialog(QDialog):
                 skipped_empty_count += 1
                 continue
             if not well_name:
-                raise ValueError(f"绗?{row_number} 琛屼簳鍙蜂负绌恒€?)
+                raise ValueError(f"第 {row_number} 行井号为空。")
             if x_value is None or y_value is None:
-                raise ValueError(f"绗?{row_number} 琛屼簳鍙ｅ潗鏍囨棤鏁堛€?)
+                raise ValueError(f"第 {row_number} 行井口坐标无效。")
 
             normalized_well_name = _normalize_well_name(well_name)
             if normalized_well_name in seen_well_names:
@@ -9891,7 +9885,7 @@ class WellLocationImportDialog(QDialog):
             records.append(record)
 
         if not records:
-            raise ValueError("娌℃湁瑙ｆ瀽鍑哄彲瀵煎叆鐨勪簳浣嶈褰曘€?)
+            raise ValueError("没有解析出可导入的井位记录。")
 
         x_values = np.asarray([record["x"] for record in records], dtype=np.float64)
         y_values = np.asarray([record["y"] for record in records], dtype=np.float64)
@@ -9947,29 +9941,29 @@ class WellLocationImportDialog(QDialog):
         try:
             records, metadata = self._build_import_rows()
         except Exception as exc:
-            QMessageBox.warning(self, "瀵煎叆鏍￠獙澶辫触", str(exc))
+            QMessageBox.warning(self, "导入校验失败", str(exc))
             return
         if not self.name_edit.text().strip():
-            QMessageBox.warning(self, "鎻愮ず", "璇疯緭鍏ヤ簳浣嶆暟鎹悕绉般€?)
+            QMessageBox.warning(self, "提示", "请输入井位数据名称。")
             return
         self.mapping_status.append("")
-        self.mapping_status.append(f"鍗冲皢瀵煎叆 {len(records)} 鏉′簳浣嶈褰曘€?)
+        self.mapping_status.append(f"即将导入 {len(records)} 条井位记录。")
         self.accept()
 
     def _accept_import(self) -> None:
         try:
             records, metadata = self._build_import_rows()
         except Exception as exc:
-            QMessageBox.warning(self, "瀵煎叆鏍￠獙澶辫触", str(exc))
+            QMessageBox.warning(self, "导入校验失败", str(exc))
             return
         if not self.name_edit.text().strip():
-            QMessageBox.warning(self, "鎻愮ず", "璇疯緭鍏ヤ簳浣嶆暟鎹悕绉般€?)
+            QMessageBox.warning(self, "提示", "请输入井位数据名称。")
             return
         self.mapping_status.append("")
-        self.mapping_status.append(f"鍗冲皢瀵煎叆 {len(records)} 鏉′簳浣嶈褰曘€?)
+        self.mapping_status.append(f"即将导入 {len(records)} 条井位记录。")
         duplicate_well_count = int(metadata.get("duplicate_well_count", 0))
         if duplicate_well_count > 0:
-            self.mapping_status.append(f"宸茶嚜鍔ㄨ繃婊ら噸澶嶄簳鍙?{duplicate_well_count} 鏉°€?)
+            self.mapping_status.append(f"已自动过滤重复井号 {duplicate_well_count} 条。")
         self.accept()
 
 class WellPropertyDialog(QDialog):
@@ -9988,7 +9982,7 @@ class WellPropertyDialog(QDialog):
         self._selected_font = _font_from_payload(self._initial_settings.get("font"))
         self._original_well_group = str(self.well_payload.get("well_group") or "").strip()
 
-        self.setWindowTitle("浜曞睘鎬ц缃?)
+        self.setWindowTitle("井属性设置")
         self.resize(460, 500)
 
         layout = QVBoxLayout(self)
@@ -9998,11 +9992,11 @@ class WellPropertyDialog(QDialog):
         grid = QGridLayout(main_group)
 
         row = 0
-        grid.addWidget(QLabel("浜曞悕:"), row, 0)
+        grid.addWidget(QLabel("井名:"), row, 0)
         self.name_edit = QLineEdit(str(self.well_payload.get("well_name") or ""))
         self.name_edit.setReadOnly(True)
         grid.addWidget(self.name_edit, row, 1)
-        grid.addWidget(QLabel("浜曞埆:"), row, 2)
+        grid.addWidget(QLabel("井别:"), row, 2)
         self.group_combo = QComboBox()
         self.group_combo.setEditable(True)
         normalized_groups = [group for group in group_options if group]
@@ -10020,9 +10014,9 @@ class WellPropertyDialog(QDialog):
         self.x_edit = QLineEdit(f"{float(self.well_payload.get('x', 0.0)):.2f}")
         self.x_edit.setReadOnly(True)
         grid.addWidget(self.x_edit, row, 1)
-        grid.addWidget(QLabel("鏄剧ず浜曞彿:"), row, 2)
+        grid.addWidget(QLabel("显示井号:"), row, 2)
         self.show_label_combo = QComboBox()
-        self.show_label_combo.addItems(["鍚?, "鏄?])
+        self.show_label_combo.addItems(["否", "是"])
         self.show_label_combo.setCurrentIndex(1 if self._initial_settings["show_label"] else 0)
         grid.addWidget(self.show_label_combo, row, 3)
 
@@ -10031,7 +10025,7 @@ class WellPropertyDialog(QDialog):
         self.y_edit = QLineEdit(f"{float(self.well_payload.get('y', 0.0)):.2f}")
         self.y_edit.setReadOnly(True)
         grid.addWidget(self.y_edit, row, 1)
-        grid.addWidget(QLabel("浜曞湀棰滆壊:"), row, 2)
+        grid.addWidget(QLabel("井圈颜色:"), row, 2)
         outline_row = QHBoxLayout()
         self.outline_color_button = QPushButton()
         self.outline_color_button.clicked.connect(lambda: self._choose_color(self.outline_color_button))
@@ -10042,11 +10036,11 @@ class WellPropertyDialog(QDialog):
         grid.addWidget(outline_container, row, 3)
 
         row += 1
-        grid.addWidget(QLabel("浜曞彿瀛椾綋:"), row, 0)
-        self.font_button = QPushButton("瀛椾綋")
+        grid.addWidget(QLabel("井号字体:"), row, 0)
+        self.font_button = QPushButton("字体")
         self.font_button.clicked.connect(self._choose_font)
         grid.addWidget(self.font_button, row, 1)
-        grid.addWidget(QLabel("浜曞湀绾垮:"), row, 2)
+        grid.addWidget(QLabel("井圈线宽:"), row, 2)
         self.outline_width_spin = QDoubleSpinBox()
         self.outline_width_spin.setRange(0.1, 10.0)
         self.outline_width_spin.setDecimals(2)
@@ -10066,14 +10060,14 @@ class WellPropertyDialog(QDialog):
         grid.addWidget(fill_container, row, 3)
 
         row += 1
-        grid.addWidget(QLabel("鏄剧ず濉厖棰滆壊:"), row, 2)
+        grid.addWidget(QLabel("显示濉厖棰滆壊:"), row, 2)
         self.show_fill_combo = QComboBox()
-        self.show_fill_combo.addItems(["鍚?, "鏄?])
+        self.show_fill_combo.addItems(["否", "是"])
         self.show_fill_combo.setCurrentIndex(1 if self._initial_settings["show_fill"] else 0)
         grid.addWidget(self.show_fill_combo, row, 3)
 
         row += 1
-        grid.addWidget(QLabel("浜曞湀鍗婂緞:"), row, 2)
+        grid.addWidget(QLabel("井圈半径:"), row, 2)
         self.radius_spin = QDoubleSpinBox()
         self.radius_spin.setRange(1.0, 30.0)
         self.radius_spin.setDecimals(1)
@@ -10082,25 +10076,25 @@ class WellPropertyDialog(QDialog):
         grid.addWidget(self.radius_spin, row, 3)
 
         row += 1
-        grid.addWidget(QLabel("浜曞彿浣嶇疆:"), row, 2)
+        grid.addWidget(QLabel("井号浣嶇疆:"), row, 2)
         self.label_position_combo = QComboBox()
-        self.label_position_combo.addItem("涓?, "top")
-        self.label_position_combo.addItem("涓?, "bottom")
-        self.label_position_combo.addItem("宸?, "left")
-        self.label_position_combo.addItem("鍙?, "right")
+        self.label_position_combo.addItem("上方", "top")
+        self.label_position_combo.addItem("下方", "bottom")
+        self.label_position_combo.addItem("左侧", "left")
+        self.label_position_combo.addItem("右侧", "right")
         current_position = str(self._initial_settings.get("label_position") or "right")
         current_index = max(0, self.label_position_combo.findData(current_position))
         self.label_position_combo.setCurrentIndex(current_index)
         grid.addWidget(self.label_position_combo, row, 3)
 
         row += 1
-        grid.addWidget(QLabel("浜曞湀鍥哄畾澶у皬:"), row, 2)
+        grid.addWidget(QLabel("井圈固定大小:"), row, 2)
         self.fixed_size_combo = QComboBox()
-        self.fixed_size_combo.addItems(["鍚?, "鏄?])
+        self.fixed_size_combo.addItems(["否", "是"])
         self.fixed_size_combo.setCurrentIndex(1 if self._initial_settings["fixed_size"] else 0)
         grid.addWidget(self.fixed_size_combo, row, 3)
 
-        note_label = QLabel("澶囨敞锛氫粎褰卞搷褰撳墠杞欢鏄剧ず鏁堟灉锛屼笉浼氭敼鍐欐暟鎹簱涓殑浜曚綅鏁版嵁銆?)
+        note_label = QLabel("备注：仅影响当前软件显示效果，不会改写数据库中的井位数据。")
         note_label.setWordWrap(True)
         note_label.setStyleSheet("color: #5d6d7e;")
         layout.addWidget(note_label)
@@ -10108,9 +10102,9 @@ class WellPropertyDialog(QDialog):
         scope_group = QGroupBox()
         layout.addWidget(scope_group)
         scope_layout = QHBoxLayout(scope_group)
-        self.scope_all_radio = QRadioButton("鍏ㄩ儴浜?)
-        self.scope_same_group_radio = QRadioButton("鍚岀浜曞埆")
-        self.scope_selected_radio = QRadioButton("閫変腑浜?)
+        self.scope_all_radio = QRadioButton("全部井")
+        self.scope_same_group_radio = QRadioButton("鍚岀井别")
+        self.scope_selected_radio = QRadioButton("选中井")
         self.scope_selected_radio.setChecked(True)
         scope_layout.addWidget(self.scope_all_radio)
         scope_layout.addWidget(self.scope_same_group_radio)
@@ -10120,8 +10114,8 @@ class WellPropertyDialog(QDialog):
         button_row = QHBoxLayout()
         button_row.addStretch()
         self.ok_button = QPushButton("纭畾")
-        self.cancel_button = QPushButton("鍙栨秷")
-        self.apply_button = QPushButton("搴旂敤")
+        self.cancel_button = QPushButton("取消")
+        self.apply_button = QPushButton("应用")
         self.ok_button.clicked.connect(lambda: self._emit_settings_and_maybe_close(True))
         self.cancel_button.clicked.connect(self.reject)
         self.apply_button.clicked.connect(lambda: self._emit_settings_and_maybe_close(False))
@@ -10138,12 +10132,12 @@ class WellPropertyDialog(QDialog):
 
     def _choose_color(self, button: QPushButton) -> None:
         initial_color = QColor(str(button.property("color_value") or "#000000"))
-        selected_color = QColorDialog.getColor(initial_color, self, "閫夋嫨棰滆壊")
+        selected_color = QColorDialog.getColor(initial_color, self, "选择颜色")
         if selected_color.isValid():
             self._set_color_button(button, selected_color.name())
 
     def _choose_font(self) -> None:
-        font, accepted = QFontDialog.getFont(self._selected_font, self, "閫夋嫨浜曞彿瀛椾綋")
+        font, accepted = QFontDialog.getFont(self._selected_font, self, "选择井号字体")
         if accepted:
             self._selected_font = font
 
@@ -10156,14 +10150,14 @@ class WellPropertyDialog(QDialog):
 
     def _build_result(self) -> dict:
         settings_patch: dict[str, object] = {
-            "show_label": self.show_label_combo.currentText() == "鏄?,
+            "show_label": self.show_label_combo.currentText() == "是",
             "outline_color": str(self.outline_color_button.property("color_value") or "#000000"),
             "outline_width": float(self.outline_width_spin.value()),
             "fill_color": str(self.fill_color_button.property("color_value") or "#000000"),
-            "show_fill": self.show_fill_combo.currentText() == "鏄?,
+            "show_fill": self.show_fill_combo.currentText() == "是",
             "radius": float(self.radius_spin.value()),
             "label_position": str(self.label_position_combo.currentData() or "right"),
-            "fixed_size": self.fixed_size_combo.currentText() == "鏄?,
+            "fixed_size": self.fixed_size_combo.currentText() == "是",
             "font": _font_to_payload(self._selected_font),
         }
         current_group = str(self.group_combo.currentText()).strip()
@@ -10196,28 +10190,28 @@ class HorizonPropertyDialog(QDialog):
         self._initial_settings = _normalize_horizon_display_settings(initial_settings, self.horizon_payload)
         self._selected_font = _font_from_payload(self._initial_settings.get("font"))
 
-        self.setWindowTitle("灞備綅鏄剧ず璁剧疆")
+        self.setWindowTitle("层位显示设置")
         self.resize(440, 360)
 
         layout = QVBoxLayout(self)
 
-        main_group = QGroupBox("鏄剧ず鍙傛暟")
+        main_group = QGroupBox("显示参数")
         layout.addWidget(main_group)
         grid = QGridLayout(main_group)
 
         row = 0
-        grid.addWidget(QLabel("灞備綅鍚嶇О:"), row, 0)
+        grid.addWidget(QLabel("层位名称:"), row, 0)
         self.name_edit = QLineEdit(str(self.horizon_payload.get("name") or ""))
         self.name_edit.setReadOnly(True)
         grid.addWidget(self.name_edit, row, 1, 1, 3)
 
         row += 1
-        grid.addWidget(QLabel("鏄剧ず鍚嶇О:"), row, 0)
+        grid.addWidget(QLabel("显示名称:"), row, 0)
         self.show_label_combo = QComboBox()
-        self.show_label_combo.addItems(["鍚?, "鏄?])
+        self.show_label_combo.addItems(["否", "是"])
         self.show_label_combo.setCurrentIndex(1 if self._initial_settings["show_label"] else 0)
         grid.addWidget(self.show_label_combo, row, 1)
-        grid.addWidget(QLabel("绾挎潯棰滆壊:"), row, 2)
+        grid.addWidget(QLabel("线条颜色:"), row, 2)
         color_row = QHBoxLayout()
         self.line_color_button = QPushButton()
         self.line_color_button.clicked.connect(lambda: self._choose_color(self.line_color_button))
@@ -10235,7 +10229,7 @@ class HorizonPropertyDialog(QDialog):
         self.line_width_spin.setSingleStep(0.1)
         self.line_width_spin.setValue(float(self._initial_settings["line_width"]))
         grid.addWidget(self.line_width_spin, row, 1)
-        grid.addWidget(QLabel("绾垮瀷:"), row, 2)
+        grid.addWidget(QLabel("线型:"), row, 2)
         self.line_style_combo = QComboBox()
         for style_key, (style_label, _style) in HORIZON_LINE_STYLE_OPTIONS.items():
             self.line_style_combo.addItem(style_label, style_key)
@@ -10244,9 +10238,9 @@ class HorizonPropertyDialog(QDialog):
         grid.addWidget(self.line_style_combo, row, 3)
 
         row += 1
-        grid.addWidget(QLabel("鏄剧ず鏍囪鐐?"), row, 0)
+        grid.addWidget(QLabel("显示鏍囪鐐?"), row, 0)
         self.show_markers_combo = QComboBox()
-        self.show_markers_combo.addItems(["鍚?, "鏄?])
+        self.show_markers_combo.addItems(["否", "是"])
         self.show_markers_combo.setCurrentIndex(1 if self._initial_settings["show_markers"] else 0)
         grid.addWidget(self.show_markers_combo, row, 1)
         grid.addWidget(QLabel("鏍囪鐐瑰ぇ灏?"), row, 2)
@@ -10258,23 +10252,23 @@ class HorizonPropertyDialog(QDialog):
         grid.addWidget(self.marker_size_spin, row, 3)
 
         row += 1
-        grid.addWidget(QLabel("鍚嶇О瀛椾綋:"), row, 0)
+        grid.addWidget(QLabel("名称字体:"), row, 0)
         self.font_button = QPushButton()
         self.font_button.clicked.connect(self._choose_font)
         self._update_font_button_text()
         grid.addWidget(self.font_button, row, 1)
-        grid.addWidget(QLabel("鍚嶇О浣嶇疆:"), row, 2)
+        grid.addWidget(QLabel("名称位置:"), row, 2)
         self.label_position_combo = QComboBox()
         self.label_position_combo.addItem("涓婃柟", "top")
         self.label_position_combo.addItem("涓嬫柟", "bottom")
-        self.label_position_combo.addItem("宸︿晶", "left")
+        self.label_position_combo.addItem("左侧", "left")
         self.label_position_combo.addItem("鍙充晶", "right")
         label_position_index = max(0, self.label_position_combo.findData(str(self._initial_settings.get("label_position") or "top")))
         self.label_position_combo.setCurrentIndex(label_position_index)
         grid.addWidget(self.label_position_combo, row, 3)
 
         row += 1
-        grid.addWidget(QLabel("鍚嶇О鍋忕Щ:"), row, 0)
+        grid.addWidget(QLabel("名称偏移:"), row, 0)
         self.label_offset_spin = QDoubleSpinBox()
         self.label_offset_spin.setRange(0.0, 60.0)
         self.label_offset_spin.setDecimals(1)
@@ -10282,7 +10276,7 @@ class HorizonPropertyDialog(QDialog):
         self.label_offset_spin.setValue(float(self._initial_settings["label_offset"]))
         grid.addWidget(self.label_offset_spin, row, 1)
 
-        note_label = QLabel("淇濆瓨鍚庝細鍐欏叆灞備綅 notes锛屽苟绔嬪嵆鍒锋柊褰撳墠鍓栭潰涓殑灞備綅鏄剧ず鏍峰紡銆?)
+        note_label = QLabel("保存后会写入层位 notes，并立即刷新当前剖面中的层位显示样式。")
         note_label.setWordWrap(True)
         note_label.setStyleSheet("color: #5d6d7e;")
         layout.addWidget(note_label)
@@ -10290,8 +10284,8 @@ class HorizonPropertyDialog(QDialog):
         button_row = QHBoxLayout()
         button_row.addStretch()
         self.ok_button = QPushButton("纭畾")
-        self.cancel_button = QPushButton("鍙栨秷")
-        self.apply_button = QPushButton("搴旂敤")
+        self.cancel_button = QPushButton("取消")
+        self.apply_button = QPushButton("应用")
         self.ok_button.clicked.connect(lambda: self._emit_settings_and_maybe_close(True))
         self.cancel_button.clicked.connect(self.reject)
         self.apply_button.clicked.connect(lambda: self._emit_settings_and_maybe_close(False))
@@ -10310,7 +10304,7 @@ class HorizonPropertyDialog(QDialog):
 
     def _choose_color(self, button: QPushButton) -> None:
         initial_color = QColor(str(button.property("color_value") or "#000000"))
-        selected_color = QColorDialog.getColor(initial_color, self, "閫夋嫨灞備綅棰滆壊")
+        selected_color = QColorDialog.getColor(initial_color, self, "选择层位颜色")
         if selected_color.isValid():
             self._set_color_button(button, selected_color.name())
 
@@ -10318,18 +10312,18 @@ class HorizonPropertyDialog(QDialog):
         self.font_button.setText(f"{self._selected_font.family()} {max(6, self._selected_font.pointSize())}pt")
 
     def _choose_font(self) -> None:
-        font, accepted = QFontDialog.getFont(self._selected_font, self, "閫夋嫨灞備綅鍚嶇О瀛椾綋")
+        font, accepted = QFontDialog.getFont(self._selected_font, self, "选择层位名称字体")
         if accepted:
             self._selected_font = font
             self._update_font_button_text()
 
     def _build_result(self) -> dict:
         return {
-            "show_label": self.show_label_combo.currentText() == "鏄?,
+            "show_label": self.show_label_combo.currentText() == "是",
             "line_color": str(self.line_color_button.property("color_value") or "#000000"),
             "line_width": float(self.line_width_spin.value()),
             "line_style": str(self.line_style_combo.currentData() or "solid"),
-            "show_markers": self.show_markers_combo.currentText() == "鏄?,
+            "show_markers": self.show_markers_combo.currentText() == "是",
             "marker_size": float(self.marker_size_spin.value()),
             "label_position": str(self.label_position_combo.currentData() or "top"),
             "label_offset": float(self.label_offset_spin.value()),
@@ -10354,31 +10348,31 @@ class SeismicSliceExtractDialog(QDialog):
         self.horizon_options = [dict(option) for option in horizon_options if isinstance(option, dict)]
         self._name_dirty = False
 
-        self.setWindowTitle("鎻愬彇鍦伴渿鍒囩墖")
+        self.setWindowTitle("提取地震切片")
         self.resize(620, 420)
 
         layout = QVBoxLayout(self)
-        form_group = QGroupBox("鎻愬彇鍙傛暟")
+        form_group = QGroupBox("提取参数")
         form_layout = QGridLayout(form_group)
         layout.addWidget(form_group)
 
         row = 0
-        form_layout.addWidget(QLabel("鍦伴渿浣撳悕绉?"), row, 0)
+        form_layout.addWidget(QLabel("地震体名称:"), row, 0)
         self.seismic_name_edit = QLineEdit(str(self.seismic_payload.get("name") or ""))
         self.seismic_name_edit.setReadOnly(True)
         form_layout.addWidget(self.seismic_name_edit, row, 1, 1, 3)
 
         row += 1
-        form_layout.addWidget(QLabel("鍒囩墖鍚嶇О:"), row, 0)
+        form_layout.addWidget(QLabel("切片名称:"), row, 0)
         self.name_edit = QLineEdit()
         self.name_edit.textEdited.connect(self._mark_name_dirty)
         form_layout.addWidget(self.name_edit, row, 1, 1, 3)
 
         row += 1
-        form_layout.addWidget(QLabel("鎻愬彇鏂瑰紡:"), row, 0)
+        form_layout.addWidget(QLabel("提取方式:"), row, 0)
         self.mode_combo = QComboBox()
-        self.mode_combo.addItem("鎸夊眰浣嶆椂闂撮棿闅旀彁鍙?, "horizon")
-        self.mode_combo.addItem("鎸夊浐瀹氭椂闂撮棿闅旀彁鍙?, "time")
+        self.mode_combo.addItem("按层位时间间隔提取", "horizon")
+        self.mode_combo.addItem("按固定时间间隔提取", "time")
         self.mode_combo.currentIndexChanged.connect(self._handle_config_changed)
         form_layout.addWidget(self.mode_combo, row, 1, 1, 3)
 
@@ -10397,7 +10391,7 @@ class SeismicSliceExtractDialog(QDialog):
 
         horizon_page = QWidget()
         horizon_layout = QGridLayout(horizon_page)
-        horizon_layout.addWidget(QLabel("鍋忕Щ闂撮殧(ms):"), 0, 0)
+        horizon_layout.addWidget(QLabel("偏移间隔(ms):"), 0, 0)
         self.horizon_step_spin = QDoubleSpinBox()
         self.horizon_step_spin.setRange(-2000.0, 2000.0)
         self.horizon_step_spin.setDecimals(1)
@@ -10406,14 +10400,14 @@ class SeismicSliceExtractDialog(QDialog):
         self.horizon_step_spin.valueChanged.connect(self._handle_config_changed)
         horizon_layout.addWidget(self.horizon_step_spin, 0, 1)
 
-        horizon_layout.addWidget(QLabel("鎻愬彇鏁伴噺:"), 1, 0)
+        horizon_layout.addWidget(QLabel("提取数量:"), 1, 0)
         self.horizon_count_spin = QSpinBox()
         self.horizon_count_spin.setRange(1, 400)
         self.horizon_count_spin.setValue(1)
         self.horizon_count_spin.valueChanged.connect(self._handle_config_changed)
         horizon_layout.addWidget(self.horizon_count_spin, 1, 1)
 
-        self.horizon_tip_label = QLabel("鎸夊眰浣嶆彁鍙栨椂锛岀涓€寮犱负灞備綅 0 ms 鍒囩墖锛屽悗缁寜鍋忕Щ闂撮殧杩炵画鐢熸垚锛涙闂撮殧琛ㄧず鍚戞櫄鏃堕棿鍋忕Щ锛岃礋闂撮殧琛ㄧず鍚戞棭鏃堕棿鍋忕Щ銆?)
+        self.horizon_tip_label = QLabel("按层位提取时，第一张为层位 0 ms 切片，后续按偏移间隔连续生成；正间隔表示向晚时偏移，负间隔表示向早时偏移。")
         self.horizon_tip_label.setWordWrap(True)
         self.horizon_tip_label.setStyleSheet("color: #5d6d7e;")
         horizon_layout.addWidget(self.horizon_tip_label, 0, 2, 2, 2)
@@ -10424,7 +10418,7 @@ class SeismicSliceExtractDialog(QDialog):
         time_min_value, time_max_value = self._time_spin_range()
         default_time_value = self._default_time_value()
 
-        time_layout.addWidget(QLabel("璧峰鏃堕棿(ms):"), 0, 0)
+        time_layout.addWidget(QLabel("起始时间(ms):"), 0, 0)
         self.time_start_spin = QDoubleSpinBox()
         self.time_start_spin.setRange(time_min_value, time_max_value)
         self.time_start_spin.setDecimals(1)
@@ -10433,7 +10427,7 @@ class SeismicSliceExtractDialog(QDialog):
         self.time_start_spin.valueChanged.connect(self._handle_config_changed)
         time_layout.addWidget(self.time_start_spin, 0, 1)
 
-        time_layout.addWidget(QLabel("鏃堕棿闂撮殧(ms):"), 1, 0)
+        time_layout.addWidget(QLabel("时间间隔(ms):"), 1, 0)
         self.time_step_spin = QDoubleSpinBox()
         self.time_step_spin.setRange(-2000.0, 2000.0)
         self.time_step_spin.setDecimals(1)
@@ -10442,21 +10436,21 @@ class SeismicSliceExtractDialog(QDialog):
         self.time_step_spin.valueChanged.connect(self._handle_config_changed)
         time_layout.addWidget(self.time_step_spin, 1, 1)
 
-        time_layout.addWidget(QLabel("鎻愬彇鏁伴噺:"), 2, 0)
+        time_layout.addWidget(QLabel("提取数量:"), 2, 0)
         self.time_count_spin = QSpinBox()
         self.time_count_spin.setRange(1, 400)
         self.time_count_spin.setValue(1)
         self.time_count_spin.valueChanged.connect(self._handle_config_changed)
         time_layout.addWidget(self.time_count_spin, 2, 1)
 
-        self.time_tip_label = QLabel("鎸夊浐瀹氭椂闂存彁鍙栨椂锛屼粠璧峰鏃堕棿寮€濮嬶紝鍚庣画鎸夋椂闂撮棿闅旇繛缁敓鎴愬寮犲垏鐗囷紱璐熼棿闅旇〃绀哄悜鏇存棭鏃堕棿鏂瑰悜鎻愬彇銆?)
+        self.time_tip_label = QLabel("按固定时间提取时，从起始时间开始，后续按时间间隔连续生成多张切片；负间隔表示向更早时间方向提取。")
         self.time_tip_label.setWordWrap(True)
         self.time_tip_label.setStyleSheet("color: #5d6d7e;")
         time_layout.addWidget(self.time_tip_label, 0, 2, 3, 2)
         self.parameter_stack.addWidget(time_page)
 
         row += 1
-        self.tip_label = QLabel("鍦伴渿鍒囩墖鎻愬彇杩囩▼浼氬湪鍚庡彴鎵ц銆傛壒閲忔彁鍙栨椂浼氭寜鐢熸垚椤哄簭鑷姩鍐欏叆椤圭洰鏍戙€?)
+        self.tip_label = QLabel("地震切片提取过程会在后台执行。批量提取时会按生成顺序自动写入项目树。")
         self.tip_label.setWordWrap(True)
         self.tip_label.setStyleSheet("color: #5d6d7e;")
         form_layout.addWidget(self.tip_label, row, 0, 1, 4)
@@ -10468,8 +10462,8 @@ class SeismicSliceExtractDialog(QDialog):
 
         button_row = QHBoxLayout()
         button_row.addStretch()
-        self.ok_button = QPushButton("寮€濮嬫彁鍙?)
-        self.cancel_button = QPushButton("鍙栨秷")
+        self.ok_button = QPushButton("开始提取")
+        self.cancel_button = QPushButton("取消")
         self.ok_button.clicked.connect(self._accept_with_validation)
         self.cancel_button.clicked.connect(self.reject)
         button_row.addWidget(self.ok_button)
@@ -10526,7 +10520,7 @@ class SeismicSliceExtractDialog(QDialog):
         )
 
     def _default_slice_name(self) -> str:
-        seismic_name = str(self.seismic_payload.get("name") or "鍦伴渿浣?).strip() or "鍦伴渿浣?
+        seismic_name = str(self.seismic_payload.get("name") or "地震体").strip() or "地震体"
         mode = self._current_mode()
         try:
             values = self._current_numeric_values()
@@ -10534,29 +10528,29 @@ class SeismicSliceExtractDialog(QDialog):
             values = [0.0] if mode == "horizon" else [self._default_time_value()]
         if mode == "horizon":
             horizon_option = self._current_horizon_option() or {}
-            horizon_name = str(horizon_option.get("name") or "灞備綅").strip() or "灞備綅"
+            horizon_name = str(horizon_option.get("name") or "层位").strip() or "层位"
             if len(values) == 1:
                 offset_ms = float(values[0])
                 if abs(offset_ms) <= 1.0e-6:
-                    return f"{seismic_name}_{horizon_name}_鍒囩墖"
-                return f"{seismic_name}_{horizon_name}_{_format_ms_text(offset_ms, include_sign=True)}ms鍒囩墖"
+                    return f"{seismic_name}_{horizon_name}_切片"
+                return f"{seismic_name}_{horizon_name}_{_format_ms_text(offset_ms, include_sign=True)}ms切片"
             return f"{seismic_name}_{horizon_name}"
         if len(values) == 1:
-            return f"{seismic_name}_{_format_ms_text(values[0])}ms鍒囩墖"
-        return f"{seismic_name}_鏃堕棿鍒囩墖"
+            return f"{seismic_name}_{_format_ms_text(values[0])}ms切片"
+        return f"{seismic_name}_时间切片"
 
     def _build_tasks(self) -> list[dict]:
         mode = self._current_mode()
         values = self._current_numeric_values()
         if len(values) > 400:
-            raise ValueError("涓€娆℃彁鍙栫殑鍒囩墖鏁伴噺杩囧锛岃澧炲ぇ鏃堕棿闂撮殧鎴栫缉灏忚寖鍥淬€?)
+            raise ValueError("一次提取的切片数量过多，请增大时间间隔或缩小范围。")
 
         base_name = self.name_edit.text().strip() or self._default_slice_name()
         tasks: list[dict] = []
         if mode == "horizon":
             horizon_option = self._current_horizon_option()
             if horizon_option is None:
-                raise ValueError("褰撳墠宸ュ尯娌℃湁鍙敤鐨勬椂闂村煙鍦伴渿灞備綅銆?)
+                raise ValueError("当前工区没有可用的时间域地震层位。")
             horizon_dataset_id = int(_safe_int(horizon_option.get("dataset_id"), 0) or 0)
             single_slice = len(values) == 1
             for offset_ms in values:
@@ -10584,7 +10578,7 @@ class SeismicSliceExtractDialog(QDialog):
             value_max = float(max(values))
             if value_min < seismic_time_min - 1.0e-6 or value_max > seismic_time_max + 1.0e-6:
                 raise ValueError(
-                    "鍥哄畾鏃堕棿搴忓垪瓒呭嚭浜嗗綋鍓嶅湴闇囦綋鐨勯噰鏍疯寖鍥达紝璇疯皟鏁磋捣濮嬫椂闂淬€佹椂闂撮棿闅旀垨鎻愬彇鏁伴噺銆?
+                    "固定时间序列超出了当前地震体的采样范围，请调整起始时间、时间间隔或提取数量。"
                 )
         for time_ms in values:
             tasks.append(
@@ -10618,31 +10612,31 @@ class SeismicSliceExtractDialog(QDialog):
         if is_horizon_mode:
             horizon_option = self._current_horizon_option()
             if horizon_option is None:
-                self.summary_label.setText("褰撳墠宸ュ尯娌℃湁鍙敤鐨勬椂闂村煙鍦伴渿灞備綅銆?)
+                self.summary_label.setText("当前工区没有可用的时间域地震层位。")
                 self.ok_button.setEnabled(False)
                 return
-            summary_lines = [f"灞備綅: {horizon_option.get('name', '-')}"]
+            summary_lines = [f"层位: {horizon_option.get('name', '-')}"]
             detail = str(horizon_option.get("detail") or "")
             if detail:
-                summary_lines.append(f"璇存槑: {detail}")
-            summary_lines.append(f"鍋忕Щ闂撮殧: {_format_ms_text(self.horizon_step_spin.value())} ms")
-            summary_lines.append(f"鎻愬彇鏁伴噺: {int(self.horizon_count_spin.value())} 寮?)
+                summary_lines.append(f"说明: {detail}")
+            summary_lines.append(f"偏移间隔: {_format_ms_text(self.horizon_step_spin.value())} ms")
+            summary_lines.append(f"提取数量: {int(self.horizon_count_spin.value())} 张")
             summary_lines.append(
-                f"鍋忕Щ搴忓垪: {_format_ms_text(values[0], include_sign=True)} ~ {_format_ms_text(values[-1], include_sign=True)} ms"
+                f"偏移序列: {_format_ms_text(values[0], include_sign=True)} ~ {_format_ms_text(values[-1], include_sign=True)} ms"
             )
         else:
             summary_lines = [
-                f"璧峰鏃堕棿: {_format_ms_text(self.time_start_spin.value())} ms",
-                f"鏃堕棿闂撮殧: {_format_ms_text(self.time_step_spin.value())} ms",
-                f"鎻愬彇鏁伴噺: {int(self.time_count_spin.value())} 寮?,
-                f"鏃堕棿搴忓垪: {_format_ms_text(values[0])} ~ {_format_ms_text(values[-1])} ms",
+                f"起始时间: {_format_ms_text(self.time_start_spin.value())} ms",
+                f"时间间隔: {_format_ms_text(self.time_step_spin.value())} ms",
+                f"提取数量: {int(self.time_count_spin.value())} 张",
+                f"时间序列: {_format_ms_text(values[0])} ~ {_format_ms_text(values[-1])} ms",
             ]
-        summary_lines.append(f"鐢熸垚鏁伴噺: {len(tasks)} 寮?)
+        summary_lines.append(f"生成数量: {len(tasks)} 张")
         preview_names = [str(task.get("name") or "") for task in tasks[:3]]
         if preview_names:
-            summary_lines.append("绀轰緥鍚嶇О: " + " / ".join(preview_names))
+            summary_lines.append("示例名称: " + " / ".join(preview_names))
         if len(tasks) > 3:
-            summary_lines.append(f"鍏朵綑 {len(tasks) - 3} 寮犲皢鎸夌浉鍚岃鍒欒嚜鍔ㄥ懡鍚嶃€?)
+            summary_lines.append(f"其余 {len(tasks) - 3} 张将按相同规则自动命名。")
         self.summary_label.setText("\n".join(summary_lines))
         self.ok_button.setEnabled(True)
 
@@ -10650,10 +10644,10 @@ class SeismicSliceExtractDialog(QDialog):
         try:
             tasks = self._build_tasks()
         except ValueError as exc:
-            QMessageBox.warning(self, "鎻愮ず", str(exc))
+            QMessageBox.warning(self, "提示", str(exc))
             return
         if not tasks:
-            QMessageBox.warning(self, "鎻愮ず", "褰撳墠娌℃湁鍙彁鍙栫殑鍒囩墖浠诲姟銆?)
+            QMessageBox.warning(self, "提示", "当前没有可提取的切片任务。")
             return
         self.accept()
 
@@ -10736,24 +10730,24 @@ class WellLogImportPreviewWorker(QObject):
 class DatasetImportOptionsDialog(QDialog):
     def __init__(self, dataset_label: str, default_name: str, parent: QWidget | None = None):
         super().__init__(parent)
-        self.dataset_label = str(dataset_label or "鏁版嵁").strip() or "鏁版嵁"
-        self.setWindowTitle(f"瀵煎叆{self.dataset_label}")
+        self.dataset_label = str(dataset_label or "数据").strip() or "数据"
+        self.setWindowTitle(f"导入{self.dataset_label}")
         self.resize(420, 160)
 
         layout = QVBoxLayout(self)
-        settings_box = QGroupBox("璁剧疆")
+        settings_box = QGroupBox("设置")
         settings_layout = QGridLayout(settings_box)
-        settings_layout.addWidget(QLabel("鏁版嵁鍚嶇О"), 0, 0)
+        settings_layout.addWidget(QLabel("数据名称"), 0, 0)
         self.name_edit = QLineEdit(str(default_name or "").strip())
         settings_layout.addWidget(self.name_edit, 0, 1)
-        settings_layout.addWidget(QLabel("鍚屽悕澶勭悊"), 1, 0)
+        settings_layout.addWidget(QLabel("同名处理"), 1, 0)
 
         mode_widget = QWidget()
         mode_layout = QHBoxLayout(mode_widget)
         mode_layout.setContentsMargins(0, 0, 0, 0)
         mode_layout.setSpacing(8)
-        self.overwrite_radio = QRadioButton("瑕嗙洊")
-        self.append_radio = QRadioButton("杩藉姞")
+        self.overwrite_radio = QRadioButton("覆盖")
+        self.append_radio = QRadioButton("追加")
         self.append_radio.setChecked(True)
         mode_layout.addWidget(self.overwrite_radio)
         mode_layout.addWidget(self.append_radio)
@@ -10761,15 +10755,15 @@ class DatasetImportOptionsDialog(QDialog):
         settings_layout.addWidget(mode_widget, 1, 1)
         layout.addWidget(settings_box)
 
-        hint_label = QLabel("閫夋嫨鈥滆拷鍔犫€濇椂锛屽閬囧悓鍚嶆暟鎹皢鑷姩鍛藉悕涓?_1銆乢2銆?)
+        hint_label = QLabel("选择“追加”时，如遇同名数据将自动命名为 _1、_2。")
         hint_label.setWordWrap(True)
         hint_label.setStyleSheet("color: #5d6d7e;")
         layout.addWidget(hint_label)
 
         button_row = QHBoxLayout()
         button_row.addStretch(1)
-        cancel_button = QPushButton("鍙栨秷")
-        ok_button = QPushButton("纭畾")
+        cancel_button = QPushButton("取消")
+        ok_button = QPushButton("确定")
         cancel_button.clicked.connect(self.reject)
         ok_button.clicked.connect(self._accept_import)
         button_row.addWidget(cancel_button)
@@ -10778,7 +10772,7 @@ class DatasetImportOptionsDialog(QDialog):
 
     def _accept_import(self) -> None:
         if not self.import_name():
-            QMessageBox.warning(self, "鎻愮ず", "璇疯緭鍏ユ暟鎹悕绉般€?)
+            QMessageBox.warning(self, "提示", "请输入数据名称。")
             self.name_edit.setFocus()
             return
         self.accept()
@@ -10825,14 +10819,14 @@ class WellLogImportMatchDialog(QDialog):
         self._preferred_source_path = ""
         self._closing_while_loading = False
 
-        self.setWindowTitle("娴嬩簳瀵煎叆浜曞彿鍖归厤")
+        self.setWindowTitle("测井导入井号匹配")
         self.resize(1080, 700)
 
         layout = QVBoxLayout(self)
 
         hint_label = QLabel(
-            "宸茶鍙栨墍閫夋祴浜曟枃浠朵腑鐨勪簳鍙凤紝骞朵笌褰撳墠宸ュ尯鏁版嵁搴撲簳鍙峰仛涓ユ牸鍖归厤銆?
-            "鍙洿鎺ヤ慨鏀光€滃鍏ヤ簳鍙封€濓紱鏁版嵁搴撲腑涓嶅瓨鍦ㄧ殑浜曞彿浼氱敤缁胯壊搴曡壊鏍囪銆?
+            "已读取所选测井文件中的井号，并与当前工区数据库井号做严格匹配。"
+            "可直接修改“导入井号”；数据库中不存在的井号会用绿色底色标记。"
         )
         hint_label.setWordWrap(True)
         hint_label.setStyleSheet("color: #5d6d7e;")
@@ -10842,18 +10836,18 @@ class WellLogImportMatchDialog(QDialog):
         self.summary_label.setStyleSheet("color: #154360; font-weight: 600;")
         layout.addWidget(self.summary_label)
 
-        mode_box = QGroupBox("瀵煎叆鎺у埗")
+        mode_box = QGroupBox("导入控制")
         mode_layout = QHBoxLayout(mode_box)
         mode_layout.setContentsMargins(12, 8, 12, 8)
         mode_layout.setSpacing(8)
-        mode_layout.addWidget(QLabel("鍚屽悕澶勭悊"))
-        self.overwrite_radio = QRadioButton("瑕嗙洊")
-        self.append_radio = QRadioButton("杩藉姞")
+        mode_layout.addWidget(QLabel("同名处理"))
+        self.overwrite_radio = QRadioButton("覆盖")
+        self.append_radio = QRadioButton("追加")
         self.append_radio.setChecked(True)
         mode_layout.addWidget(self.overwrite_radio)
         mode_layout.addWidget(self.append_radio)
         mode_layout.addStretch(1)
-        mode_hint_label = QLabel("杩藉姞鏃跺悓鍚嶄細鑷姩鏀规垚 _1銆乢2銆?)
+        mode_hint_label = QLabel("追加时同名会自动改成 _1、_2。")
         mode_hint_label.setStyleSheet("color: #5d6d7e;")
         mode_layout.addWidget(mode_hint_label)
         layout.addWidget(mode_box)
@@ -10870,7 +10864,7 @@ class WellLogImportMatchDialog(QDialog):
             | QAbstractItemView.EditTrigger.EditKeyPressed
             | QAbstractItemView.EditTrigger.SelectedClicked
         )
-        self.table.setHorizontalHeaderLabels(["鏂囦欢鍚?, "璇嗗埆浜曞彿", "瀵煎叆浜曞彿", "涓ユ牸鍖归厤缁撴灉", "鏍煎紡", "鏇茬嚎鏁?])
+        self.table.setHorizontalHeaderLabels(["文件名", "识别井号", "导入井号", "严格匹配结果", "格式", "曲线数"])
         self.table.verticalHeader().setVisible(False)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
@@ -10881,17 +10875,17 @@ class WellLogImportMatchDialog(QDialog):
         header.setSectionResizeMode(5, QHeaderView.ResizeMode.ResizeToContents)
         self.content_splitter.addWidget(self.table)
 
-        self.preview_group = QGroupBox("鏂囦欢鍐呭姒傝")
+        self.preview_group = QGroupBox("文件内容预览")
         preview_layout = QVBoxLayout(self.preview_group)
 
-        self.text_options_group = QGroupBox("TXT 鏂囨湰瀵煎叆璁剧疆")
+        self.text_options_group = QGroupBox("TXT 文本导入设置")
         text_options_layout = QGridLayout(self.text_options_group)
-        text_options_layout.addWidget(QLabel("鍒嗛殧绗︼細"), 0, 0)
+        text_options_layout.addWidget(QLabel("分隔符："), 0, 0)
         self.text_tab_radio = QRadioButton("Tab")
-        self.text_space_radio = QRadioButton("绌烘牸")
-        self.text_comma_radio = QRadioButton("閫楀彿")
-        self.text_semicolon_radio = QRadioButton("鍒嗗彿")
-        self.text_other_radio = QRadioButton("鍏朵粬")
+        self.text_space_radio = QRadioButton("空格")
+        self.text_comma_radio = QRadioButton("逗号")
+        self.text_semicolon_radio = QRadioButton("分号")
+        self.text_other_radio = QRadioButton("其他")
         self.text_other_delimiter_edit = QLineEdit()
         self.text_other_delimiter_edit.setMaximumWidth(90)
         self.text_space_radio.setChecked(True)
@@ -10902,30 +10896,30 @@ class WellLogImportMatchDialog(QDialog):
         text_options_layout.addWidget(self.text_other_radio, 0, 5)
         text_options_layout.addWidget(self.text_other_delimiter_edit, 0, 6)
 
-        text_options_layout.addWidget(QLabel("鏇茬嚎鍚嶆墍鍦ㄨ锛?), 1, 0)
+        text_options_layout.addWidget(QLabel("曲线名所在行："), 1, 0)
         self.text_curve_name_spin = QSpinBox()
         self.text_curve_name_spin.setRange(1, 100000)
         self.text_curve_name_spin.setValue(2)
         text_options_layout.addWidget(self.text_curve_name_spin, 1, 1)
 
-        text_options_layout.addWidget(QLabel("鏁版嵁璧峰琛岋細"), 1, 2)
+        text_options_layout.addWidget(QLabel("数据起始行："), 1, 2)
         self.text_data_start_spin = QSpinBox()
         self.text_data_start_spin.setRange(2, 100000)
         self.text_data_start_spin.setValue(3)
         text_options_layout.addWidget(self.text_data_start_spin, 1, 3)
 
-        self.text_apply_button = QPushButton("搴旂敤鍒板綋鍓嶆枃浠?)
+        self.text_apply_button = QPushButton("应用到当前文件")
         self.text_apply_button.setEnabled(False)
         text_options_layout.addWidget(self.text_apply_button, 1, 5, 1, 2)
 
-        self.text_options_status_label = QLabel("褰撳墠閫変腑鏂囦欢涓嶄娇鐢?TXT 鍙傛暟銆?)
+        self.text_options_status_label = QLabel("当前选中文件不使用 TXT 参数。")
         self.text_options_status_label.setStyleSheet("color: #5d6d7e;")
         text_options_layout.addWidget(self.text_options_status_label, 2, 0, 1, 7)
         preview_layout.addWidget(self.text_options_group)
 
         self.preview_browser = QPlainTextEdit()
         self.preview_browser.setReadOnly(True)
-        self.preview_browser.setPlaceholderText("鐐瑰嚮浜曞彿鎴栬鍚庯紝杩欓噷鏄剧ず娴嬩簳鏂囦欢鍐呭姒傝銆?)
+        self.preview_browser.setPlaceholderText("点击井号或行后，这里显示测井文件内容预览。")
         preview_layout.addWidget(self.preview_browser, 1)
 
         preview_action_row = QHBoxLayout()
@@ -10933,14 +10927,14 @@ class WellLogImportMatchDialog(QDialog):
         self.preview_notice_label.setStyleSheet("color: #5d6d7e;")
         self.preview_notice_label.setVisible(False)
         preview_action_row.addWidget(self.preview_notice_label, 1)
-        self.preview_full_button = QPushButton("缁х画鍔犺浇瀹屾暣棰勮")
+        self.preview_full_button = QPushButton("继续加载完整预览")
         self.preview_full_button.setVisible(False)
         self.preview_full_button.setEnabled(False)
         self.preview_full_button.clicked.connect(self._load_full_preview)
         preview_action_row.addWidget(self.preview_full_button)
         preview_layout.addLayout(preview_action_row)
 
-        self.preview_status_label = QLabel("棰勮鐘舵€侊細绛夊緟鐐瑰嚮浜曞彿")
+        self.preview_status_label = QLabel("预览状态：等待点击井号")
         self.preview_status_label.setStyleSheet("color: #5d6d7e;")
         preview_layout.addWidget(self.preview_status_label)
 
@@ -10950,8 +10944,8 @@ class WellLogImportMatchDialog(QDialog):
 
         button_row = QHBoxLayout()
         button_row.addStretch()
-        self.cancel_button = QPushButton("鍙栨秷")
-        self.ok_button = QPushButton("寮€濮嬪鍏?)
+        self.cancel_button = QPushButton("取消")
+        self.ok_button = QPushButton("开始导入")
         self.cancel_button.clicked.connect(self.reject)
         self.ok_button.clicked.connect(self._handle_accept)
         button_row.addWidget(self.cancel_button)
@@ -10976,10 +10970,10 @@ class WellLogImportMatchDialog(QDialog):
         self.text_data_start_spin.valueChanged.connect(self._mark_text_options_dirty)
         self.text_apply_button.clicked.connect(self._apply_current_text_options)
         self._initialize_text_options_by_path()
-        self._set_text_options_enabled(False, "褰撳墠閫変腑鏂囦欢涓嶉渶瑕?TXT 瀵煎叆璁剧疆銆?)
+        self._set_text_options_enabled(False, "当前选中文件不需要 TXT 导入设置。")
         self._update_text_other_delimiter_state()
         self._reset_preview_panel()
-        self._set_loading_state(True, f"鍑嗗鍚庡彴璇诲彇 {len(self.file_paths)} 涓祴浜曟枃浠?..")
+        self._set_loading_state(True, f"准备后台读取 {len(self.file_paths)} 个测井文件...")
         QTimer.singleShot(0, self._start_preview_loading)
 
     def reject(self) -> None:
@@ -10991,11 +10985,11 @@ class WellLogImportMatchDialog(QDialog):
     def closeEvent(self, event) -> None:
         if self._load_thread is not None:
             self._closing_while_loading = True
-            self._set_loading_state(True, "姝ｅ湪鍋滄鍚庡彴璇诲彇娴嬩簳鏂囦欢...")
-            self._reset_preview_status("姝ｅ湪鍋滄鍚庡彴璇诲彇娴嬩簳鏂囦欢...")
+            self._set_loading_state(True, "正在停止后台读取测井文件...")
+            self._reset_preview_status("正在停止后台读取测井文件...")
             if not self._cancel_preview_loading():
                 self._closing_while_loading = False
-                QMessageBox.warning(self, "鍏抽棴澶辫触", "鍚庡彴璇诲彇绾跨▼鏈兘鍙婃椂鍋滄锛岃绋嶅悗閲嶈瘯銆?)
+                QMessageBox.warning(self, "关闭失败", "后台读取线程未能及时停止，请稍后重试。")
                 event.ignore()
                 return
         super().closeEvent(event)
@@ -11137,22 +11131,22 @@ class WellLogImportMatchDialog(QDialog):
         stored_options = self._text_options_by_path.get(self._current_text_options_path, {})
         self._text_options_dirty = current_options != stored_options
         if self._text_options_dirty:
-            self._set_text_options_enabled(True, "TXT 璁剧疆宸蹭慨鏀癸紝鐐瑰嚮鈥滃簲鐢ㄥ埌褰撳墠鏂囦欢鈥濆悗閲嶆柊瑙ｆ瀽銆?)
+            self._set_text_options_enabled(True, "TXT 设置已修改，点击“应用到当前文件”后重新解析。")
         else:
-            self._set_text_options_enabled(True, "褰撳墠 TXT 璁剧疆宸插簲鐢ㄣ€?)
+            self._set_text_options_enabled(True, "当前 TXT 设置已应用。")
 
     def _refresh_text_controls_for_source_path(self, source_path: str) -> None:
         if not self._is_txt_source_path(source_path):
             self._current_text_options_path = ""
             self._text_options_dirty = False
-            self._set_text_options_enabled(False, "褰撳墠閫変腑鏂囦欢涓嶉渶瑕?TXT 瀵煎叆璁剧疆銆?)
+            self._set_text_options_enabled(False, "当前选中文件不需要 TXT 导入设置。")
             return
 
         normalized_path = self._normalize_text_options_path(source_path)
         if not normalized_path:
             self._current_text_options_path = ""
             self._text_options_dirty = False
-            self._set_text_options_enabled(False, "褰撳墠 TXT 鏂囦欢璺緞鏃犳晥銆?)
+            self._set_text_options_enabled(False, "当前 TXT 文件路径无效。")
             return
 
         if normalized_path not in self._text_options_by_path:
@@ -11169,7 +11163,7 @@ class WellLogImportMatchDialog(QDialog):
         self._current_text_options_path = normalized_path
         self._set_text_option_controls(self._text_options_by_path[normalized_path])
         self._text_options_dirty = False
-        self._set_text_options_enabled(True, "褰撳墠鏂囦欢涓?TXT锛屽彲璁剧疆鍒嗛殧绗︺€佹洸绾垮悕鎵€鍦ㄨ鍜屾暟鎹捣濮嬭銆?)
+        self._set_text_options_enabled(True, "当前文件为 TXT，可设置分隔符、曲线名所在行和数据起始行。")
 
     def _apply_current_text_options(self) -> None:
         if not self._current_text_options_path:
@@ -11177,10 +11171,10 @@ class WellLogImportMatchDialog(QDialog):
 
         current_options = self._current_text_option_dict()
         if current_options["delimiter_mode"] == "other" and not str(current_options["other_delimiter"]).strip():
-            QMessageBox.warning(self, "TXT 璁剧疆閿欒", "鑷畾涔夊垎闅旂涓嶈兘涓虹┖銆?)
+            QMessageBox.warning(self, "TXT 设置错误", "自定义分隔符不能为空。")
             return
         if int(current_options["data_start_line"]) <= int(current_options["curve_name_line"]):
-            QMessageBox.warning(self, "TXT 璁剧疆閿欒", "鏁版嵁璧峰琛屽繀椤诲ぇ浜庢洸绾垮悕鎵€鍦ㄨ銆?)
+            QMessageBox.warning(self, "TXT 设置错误", "数据起始行必须大于曲线名所在行。")
             return
 
         self._text_options_by_path[self._current_text_options_path] = dict(current_options)
@@ -11188,8 +11182,8 @@ class WellLogImportMatchDialog(QDialog):
         self._preview_cache = {}
         self._preview_full_files.clear()
         self._preferred_source_path = self._source_path_for_row(self.table.currentRow())
-        self._set_text_options_enabled(True, "姝ｅ湪鎸夊綋鍓?TXT 璁剧疆閲嶆柊璇诲彇鏂囦欢...")
-        self._set_loading_state(True, "姝ｅ湪鎸夊綋鍓?TXT 璁剧疆閲嶆柊璇诲彇娴嬩簳鏂囦欢...")
+        self._set_text_options_enabled(True, "正在按当前 TXT 设置重新读取文件...")
+        self._set_loading_state(True, "正在按当前 TXT 设置重新读取测井文件...")
         self._start_preview_loading()
 
     def _set_loading_state(self, loading: bool, message: str = "") -> None:
@@ -11240,7 +11234,7 @@ class WellLogImportMatchDialog(QDialog):
 
     def _on_preview_loading_progress(self, value: int, message: str) -> None:
         progress_value = int(max(0, min(100, value)))
-        self.summary_label.setText(f"鍚庡彴璇诲彇涓?{progress_value}%锛歿message}")
+        self.summary_label.setText(f"后台读取中 {progress_value}%：{message}")
         self._reset_preview_status(message)
 
     def _on_preview_loading_finished(self, result: object) -> None:
@@ -11261,9 +11255,9 @@ class WellLogImportMatchDialog(QDialog):
             if self._failed_files:
                 failure_lines = [f"- {os.path.basename(entry['file_path'])}: {entry['reason']}" for entry in self._failed_files[:20]]
                 if len(self._failed_files) > 20:
-                    failure_lines.append(f"... 鍙︽湁 {len(self._failed_files) - 20} 涓枃浠跺け璐?)
-                self.preview_browser.setPlainText("鏈鍙栧埌鍙鍏ョ殑娴嬩簳鏂囦欢銆俓n\n" + "\n".join(failure_lines))
-                self._reset_preview_status("鏈鍙栧埌鍙鍏ユ枃浠?)
+                    failure_lines.append(f"... 另有 {len(self._failed_files) - 20} 个文件失败")
+                self.preview_browser.setPlainText("未读取到可导入的测井文件。\n\n" + "\n".join(failure_lines))
+                self._reset_preview_status("未读取到可导入文件")
 
     def _on_preview_loading_failed(self, message: str) -> None:
         self._loading_complete = True
@@ -11271,10 +11265,10 @@ class WellLogImportMatchDialog(QDialog):
         self.preview_items = []
         self._failed_files = [{"file_path": "", "reason": str(message)}]
         self.table.setRowCount(0)
-        self._set_loading_state(False, f"鍚庡彴璇诲彇澶辫触锛歿message}")
+        self._set_loading_state(False, f"后台读取失败：{message}")
         self.ok_button.setEnabled(False)
-        self.preview_browser.setPlainText(f"娴嬩簳鏂囦欢淇℃伅璇诲彇澶辫触锛歕n{message}")
-        self._reset_preview_status("鍚庡彴璇诲彇澶辫触")
+        self.preview_browser.setPlainText(f"测井文件信息读取失败：\n{message}")
+        self._reset_preview_status("后台读取失败")
 
     def _on_preview_loading_cancelled(self) -> None:
         self._load_failed = False
@@ -11283,10 +11277,10 @@ class WellLogImportMatchDialog(QDialog):
         if self._closing_while_loading:
             return
         self.table.setRowCount(0)
-        self._set_loading_state(False, "宸插彇娑堝悗鍙拌鍙栥€?)
+        self._set_loading_state(False, "已取消后台读取。")
         self.ok_button.setEnabled(False)
         self._reset_preview_panel()
-        self._reset_preview_status("宸插彇娑堝悗鍙拌鍙?)
+        self._reset_preview_status("已取消后台读取")
 
     def _preview_cache_key(self, source_path: str, load_full_preview: bool, text_options: dict | None = None) -> tuple[str, bool, str]:
         options_signature = json.dumps(text_options or {}, ensure_ascii=False, sort_keys=True)
@@ -11365,7 +11359,7 @@ class WellLogImportMatchDialog(QDialog):
         if not self._is_text_configurable_source(source_path):
             self._current_text_options_path = ""
             self._text_options_dirty = False
-            self._set_text_options_enabled(False, "褰撳墠閫変腑鏂囦欢涓嶉渶瑕?TXT 瀵煎叆璁剧疆銆?)
+            self._set_text_options_enabled(False, "当前选中文件不需要 TXT 导入设置。")
             return
 
         options = self._ensure_text_options_for_source(source_path)
@@ -11386,14 +11380,14 @@ class WellLogImportMatchDialog(QDialog):
         finally:
             self._text_controls_syncing = False
         self._text_options_dirty = False
-        self._set_text_options_enabled(True, f"褰撳墠鏂囦欢锛歿os.path.basename(source_path)}")
+        self._set_text_options_enabled(True, f"当前文件：{os.path.basename(source_path)}")
 
     def _mark_text_options_dirty(self) -> None:
         if self._text_controls_syncing or not self._current_text_options_path:
             return
         self._text_options_dirty = True
         self.text_apply_button.setEnabled(True)
-        self.text_options_status_label.setText("TXT 鍙傛暟宸蹭慨鏀癸紝鐐瑰嚮鈥滃簲鐢ㄥ埌褰撳墠鏂囦欢鈥濆悗鍒锋柊瑙ｆ瀽缁撴灉銆?)
+        self.text_options_status_label.setText("TXT 参数已修改，点击“应用到当前文件”后刷新解析结果。")
 
     def _clear_preview_cache_for_source(self, source_path: str) -> None:
         source_key = str(source_path)
@@ -11417,7 +11411,7 @@ class WellLogImportMatchDialog(QDialog):
         self.table.setItem(
             row_index,
             0,
-            self._read_only_item(os.path.basename(source_path) or source_path or f"鏂囦欢{row_index + 1}", source_path),
+            self._read_only_item(os.path.basename(source_path) or source_path or f"文件{row_index + 1}", source_path),
         )
         self.table.setItem(row_index, 1, self._read_only_item(detected_well_name or "-"))
         self.table.setItem(row_index, 2, QTableWidgetItem(resolved_import_well_name))
@@ -11437,7 +11431,7 @@ class WellLogImportMatchDialog(QDialog):
             return False
 
         options = self._current_text_options() if resolved_source_path == self._current_text_options_path else self._ensure_text_options_for_source(resolved_source_path)
-        self.text_options_status_label.setText("姝ｅ湪搴旂敤褰撳墠 TXT 瑙ｆ瀽鍙傛暟...")
+        self.text_options_status_label.setText("正在应用当前 TXT 解析参数...")
 
         result = prepare_well_log_files(
             [resolved_source_path],
@@ -11448,10 +11442,10 @@ class WellLogImportMatchDialog(QDialog):
             failure_reason = ""
             if result.failed_files:
                 failure_reason = str(result.failed_files[0].get("reason") or "").strip()
-            failure_reason = failure_reason or "TXT 瑙ｆ瀽澶辫触銆?
-            self.text_options_status_label.setText(f"TXT 鍙傛暟搴旂敤澶辫触锛歿failure_reason}")
+            failure_reason = failure_reason or "TXT 解析失败。"
+            self.text_options_status_label.setText(f"TXT 参数应用失败：{failure_reason}")
             if not quiet:
-                QMessageBox.warning(self, "TXT 瑙ｆ瀽澶辫触", failure_reason)
+                QMessageBox.warning(self, "TXT 解析失败", failure_reason)
             return False
 
         previous_item = self.preview_items[row_index]
@@ -11476,7 +11470,7 @@ class WellLogImportMatchDialog(QDialog):
             self._table_syncing = False
 
         self.text_apply_button.setEnabled(False)
-        self.text_options_status_label.setText("宸叉寜褰撳墠 TXT 璁剧疆閲嶆柊瑙ｆ瀽褰撳墠鏂囦欢銆?)
+        self.text_options_status_label.setText("已按当前 TXT 设置重新解析当前文件。")
         if row_index == self.table.currentRow():
             self._show_preview_for_row(row_index)
         return True
@@ -11495,14 +11489,14 @@ class WellLogImportMatchDialog(QDialog):
         self.preview_full_button.setVisible(can_load_full)
         self.preview_full_button.setEnabled(can_load_full)
 
-    def _reset_preview_status(self, message: str = "绛夊緟鐐瑰嚮浜曞彿") -> None:
-        self.preview_status_label.setText(f"棰勮鐘舵€侊細{message}")
+    def _reset_preview_status(self, message: str = "等待点击井号") -> None:
+        self.preview_status_label.setText(f"预览状态：{message}")
 
     def _reset_preview_panel(self) -> None:
-        self.preview_browser.setPlainText("鐐瑰嚮琛ㄦ牸涓殑浜曞彿鎴栨枃浠惰鍚庯紝杩欓噷鏄剧ず娴嬩簳鏂囦欢鍐呭姒傝銆?)
+        self.preview_browser.setPlainText("点击表格中的井号或文件行后，这里显示测井文件内容预览。")
         self.preview_browser.verticalScrollBar().setValue(0)
         self._set_preview_notice("", False)
-        self._reset_preview_status("绛夊緟鐐瑰嚮浜曞彿")
+        self._reset_preview_status("等待点击井号")
 
     def _source_path_for_row(self, row_index: int) -> str:
         if row_index < 0 or row_index >= len(self.preview_items):
@@ -11523,7 +11517,7 @@ class WellLogImportMatchDialog(QDialog):
 
         file_name = os.path.basename(source_path) or source_path
         self._current_preview_row = row_index
-        self._reset_preview_status(f"姝ｅ湪鐢熸垚棰勮锛歿file_name}")
+        self._reset_preview_status(f"正在生成预览：{file_name}")
         cache_key = self._preview_cache_key(source_path, bool(load_full_preview))
         preview_entry = self._preview_cache.get(cache_key)
         if preview_entry is None:
@@ -11531,7 +11525,7 @@ class WellLogImportMatchDialog(QDialog):
                 preview_entry = build_well_log_preview(source_path, load_full_preview=bool(load_full_preview))
             except Exception as exc:
                 preview_entry = {
-                    "preview_text": f"棰勮鐢熸垚澶辫触锛歕n{exc}",
+                    "preview_text": f"预览生成失败：\n{exc}",
                     "is_truncated": False,
                     "preview_notice": "",
                 }
@@ -11544,9 +11538,9 @@ class WellLogImportMatchDialog(QDialog):
             bool(preview_entry.get("is_truncated", False)),
         )
         if bool(load_full_preview):
-            self._reset_preview_status(f"宸叉樉绀哄畬鏁撮瑙堬細{file_name}")
+            self._reset_preview_status(f"已显示完整预览：{file_name}")
         else:
-            self._reset_preview_status(f"宸叉樉绀烘瑙堬細{file_name}")
+            self._reset_preview_status(f"已显示概览：{file_name}")
 
     def _handle_current_cell_changed(self, current_row: int, _current_column: int, _previous_row: int, _previous_column: int) -> None:
         self._show_preview_for_row(current_row)
@@ -11572,7 +11566,7 @@ class WellLogImportMatchDialog(QDialog):
                 self.table.setItem(
                     row_index,
                     0,
-                    self._read_only_item(os.path.basename(source_path) or source_path or f"鏂囦欢{row_index + 1}", source_path),
+                    self._read_only_item(os.path.basename(source_path) or source_path or f"文件{row_index + 1}", source_path),
                 )
                 self.table.setItem(row_index, 1, self._read_only_item(detected_well_name or "-"))
                 self.table.setItem(row_index, 2, QTableWidgetItem(import_well_name))
@@ -11598,13 +11592,13 @@ class WellLogImportMatchDialog(QDialog):
         default_fg = QColor("#111827")
 
         if matched_well_name:
-            match_item.setText(f"宸插尮閰嶅伐鍖轰簳鍙凤細{matched_well_name}")
+            match_item.setText(f"已匹配工区井号：{matched_well_name}")
             import_item.setBackground(default_bg)
             import_item.setForeground(default_fg)
             match_item.setBackground(default_bg)
             match_item.setForeground(default_fg)
         else:
-            match_item.setText("宸ュ尯涓棤姝や簳鍙?)
+            match_item.setText("工区中无此井号")
             import_item.setBackground(missing_color)
             import_item.setForeground(QColor("#000000"))
             match_item.setBackground(missing_color)
@@ -11622,8 +11616,8 @@ class WellLogImportMatchDialog(QDialog):
                 unresolved_count += 1
         failed_count = len(self._failed_files)
         self.summary_label.setText(
-            f"鍏?{len(self.file_paths)} 涓枃浠讹紝宸茶鍙?{self.table.rowCount()} 涓紝"
-            f"宸蹭弗鏍煎尮閰?{matched_count} 涓紝寰呭鐞?{unresolved_count} 涓紝瑙ｆ瀽澶辫触 {failed_count} 涓€?
+            f"共 {len(self.file_paths)} 个文件，已读取 {self.table.rowCount()} 个，"
+            f"已严格匹配 {matched_count} 个，待处理 {unresolved_count} 个，解析失败 {failed_count} 个。"
         )
 
     def _handle_item_changed(self, item: QTableWidgetItem) -> None:
@@ -11675,7 +11669,7 @@ def _well_log_dialog_load_text_options_for_row(self: WellLogImportMatchDialog, r
     if not self._is_text_configurable_source(source_path):
         self._current_text_options_path = ""
         self._text_options_dirty = False
-        self._set_text_options_enabled(False, "褰撳墠閫変腑鏂囦欢涓嶉渶瑕?TXT 瀵煎叆璁剧疆銆?)
+        self._set_text_options_enabled(False, "当前选中文件不需要 TXT 导入设置。")
         return
 
     options = self._ensure_text_options_for_source(source_path)
@@ -11696,7 +11690,7 @@ def _well_log_dialog_load_text_options_for_row(self: WellLogImportMatchDialog, r
     finally:
         self._text_controls_syncing = False
     self._text_options_dirty = False
-    self._set_text_options_enabled(True, f"褰撳墠鏂囦欢锛歿os.path.basename(source_path)}")
+    self._set_text_options_enabled(True, f"当前文件：{os.path.basename(source_path)}")
 
 
 def _well_log_dialog_mark_text_options_dirty(self: WellLogImportMatchDialog) -> None:
@@ -11706,7 +11700,7 @@ def _well_log_dialog_mark_text_options_dirty(self: WellLogImportMatchDialog) -> 
     self.text_apply_button.setEnabled(self._load_thread is None)
     if self._load_thread is None:
         self.ok_button.setEnabled(False)
-    self.text_options_status_label.setText("TXT 鍙傛暟宸蹭慨鏀癸紝鐐瑰嚮鈥滃簲鐢ㄥ埌褰撳墠鏂囦欢鈥濆悗鍒锋柊瑙ｆ瀽缁撴灉銆?)
+    self.text_options_status_label.setText("TXT 参数已修改，点击“应用到当前文件”后刷新解析结果。")
 
 
 def _well_log_dialog_sync_table_row(
@@ -11752,15 +11746,15 @@ def _well_log_dialog_apply_current_text_options(
     options = self._current_text_options() if resolved_source_path == self._current_text_options_path else self._ensure_text_options_for_source(resolved_source_path)
     if options.get("delimiter_mode") == "other" and not str(options.get("other_delimiter") or "").strip():
         if not quiet:
-            QMessageBox.warning(self, "TXT 璁剧疆閿欒", "鑷畾涔夊垎闅旂涓嶈兘涓虹┖銆?)
-        self.text_options_status_label.setText("TXT 鍙傛暟搴旂敤澶辫触锛氳嚜瀹氫箟鍒嗛殧绗︿笉鑳戒负绌恒€?)
+            QMessageBox.warning(self, "TXT 设置错误", "自定义分隔符不能为空。")
+        self.text_options_status_label.setText("TXT 参数应用失败：自定义分隔符不能为空。")
         return False
     if int(options.get("data_start_line", 0) or 0) <= int(options.get("curve_name_line", 0) or 0):
         if not quiet:
-            QMessageBox.warning(self, "TXT 璁剧疆閿欒", "鏁版嵁璧峰琛屽繀椤诲ぇ浜庢洸绾垮悕鎵€鍦ㄨ銆?)
-        self.text_options_status_label.setText("TXT 鍙傛暟搴旂敤澶辫触锛氭暟鎹捣濮嬭蹇呴』澶т簬鏇茬嚎鍚嶆墍鍦ㄨ銆?)
+            QMessageBox.warning(self, "TXT 设置错误", "数据起始行必须大于曲线名所在行。")
+        self.text_options_status_label.setText("TXT 参数应用失败：数据起始行必须大于曲线名所在行。")
         return False
-    self.text_options_status_label.setText("姝ｅ湪搴旂敤褰撳墠 TXT 瑙ｆ瀽鍙傛暟...")
+    self.text_options_status_label.setText("正在应用当前 TXT 解析参数...")
 
     result = prepare_well_log_files(
         [resolved_source_path],
@@ -11771,10 +11765,10 @@ def _well_log_dialog_apply_current_text_options(
         failure_reason = ""
         if result.failed_files:
             failure_reason = str(result.failed_files[0].get("reason") or "").strip()
-        failure_reason = failure_reason or "TXT 瑙ｆ瀽澶辫触銆?
-        self.text_options_status_label.setText(f"TXT 鍙傛暟搴旂敤澶辫触锛歿failure_reason}")
+        failure_reason = failure_reason or "TXT 解析失败。"
+        self.text_options_status_label.setText(f"TXT 参数应用失败：{failure_reason}")
         if not quiet:
-            QMessageBox.warning(self, "TXT 瑙ｆ瀽澶辫触", failure_reason)
+            QMessageBox.warning(self, "TXT 解析失败", failure_reason)
         return False
 
     previous_item = self.preview_items[row_index]
@@ -11798,7 +11792,7 @@ def _well_log_dialog_apply_current_text_options(
     finally:
         self._table_syncing = False
 
-    self._set_text_options_enabled(True, "宸叉寜褰撳墠 TXT 璁剧疆閲嶆柊瑙ｆ瀽褰撳墠鏂囦欢銆?)
+    self._set_text_options_enabled(True, "已按当前 TXT 设置重新解析当前文件。")
     if row_index == self.table.currentRow():
         self._show_preview_for_row(row_index)
     return True
@@ -11822,7 +11816,7 @@ def _well_log_dialog_show_preview_for_row(
         self._current_preview_row = -1
         self._current_text_options_path = ""
         self._text_options_dirty = False
-        self._set_text_options_enabled(False, "褰撳墠閫変腑鏂囦欢涓嶉渶瑕?TXT 瀵煎叆璁剧疆銆?)
+        self._set_text_options_enabled(False, "当前选中文件不需要 TXT 导入设置。")
         self._reset_preview_panel()
         return
 
@@ -11834,7 +11828,7 @@ def _well_log_dialog_show_preview_for_row(
     text_options = self._text_options_by_path.get(source_path) if self._is_text_configurable_source(source_path) else None
     file_name = os.path.basename(source_path) or source_path
     self._current_preview_row = row_index
-    self._reset_preview_status(f"姝ｅ湪鐢熸垚棰勮锛歿file_name}")
+    self._reset_preview_status(f"正在生成预览：{file_name}")
     cache_key = self._preview_cache_key(source_path, bool(load_full_preview), text_options)
     preview_entry = self._preview_cache.get(cache_key)
     if preview_entry is None:
@@ -11846,7 +11840,7 @@ def _well_log_dialog_show_preview_for_row(
             )
         except Exception as exc:
             preview_entry = {
-                "preview_text": f"棰勮鐢熸垚澶辫触锛歕n{exc}",
+                "preview_text": f"预览生成失败：\n{exc}",
                 "is_truncated": False,
                 "preview_notice": "",
             }
@@ -11859,9 +11853,9 @@ def _well_log_dialog_show_preview_for_row(
         bool(preview_entry.get("is_truncated", False)),
     )
     if bool(load_full_preview):
-        self._reset_preview_status(f"宸叉樉绀哄畬鏁撮瑙堬細{file_name}")
+        self._reset_preview_status(f"已显示完整预览：{file_name}")
     else:
-        self._reset_preview_status(f"宸叉樉绀烘瑙堬細{file_name}")
+        self._reset_preview_status(f"已显示概览：{file_name}")
 
 
 def _well_log_dialog_handle_current_cell_changed(
@@ -11948,7 +11942,7 @@ class SeismicImportWorker(QObject):
         db: DatabaseManager | None = None
 
         try:
-            self.progressChanged.emit(2, "鍑嗗瀵煎叆")
+            self.progressChanged.emit(2, "准备导入")
             db = DatabaseManager(self.db_path)
             import_plan = _plan_dataset_import(
                 db.get_datasets_for_project(self.project_id, "seismic"),
@@ -12000,7 +11994,7 @@ class SeismicImportWorker(QObject):
             with open(os.path.join(dataset_dir, "dataset_meta.json"), "w", encoding="utf-8") as meta_file:
                 json.dump(dataset_meta, meta_file, ensure_ascii=False, indent=2)
 
-            self.progressChanged.emit(96, "鍐欏叆鏁版嵁搴?)
+            self.progressChanged.emit(96, "写入数据库")
             metadata = dict(self.payload)
             metadata["file_path"] = copied_path
             metadata["notes"] = _merge_import_notes(
@@ -12039,7 +12033,7 @@ class SeismicImportWorker(QObject):
             )
             db.register_seismic_storage_cache(int(dataset_id), index_info)
 
-            self.progressChanged.emit(100, "瀵煎叆瀹屾垚")
+            self.progressChanged.emit(100, "导入完成")
             self.finished.emit(
                 {
                     "dataset_id": dataset_id,
@@ -12068,7 +12062,7 @@ class SeismicImportWorker(QObject):
         copied_size = 0
         chunk_size = 4 * 1024 * 1024
 
-        self.progressChanged.emit(5, "澶嶅埗鍦伴渿浣撴枃浠?)
+        self.progressChanged.emit(5, "复制地震体文件")
         with open(source_path, "rb") as source_file, open(target_path, "wb") as target_file:
             while True:
                 chunk = source_file.read(chunk_size)
@@ -12078,7 +12072,7 @@ class SeismicImportWorker(QObject):
                 copied_size += len(chunk)
                 ratio = copied_size / total_size
                 progress = 5 + int(ratio * 65)
-                self.progressChanged.emit(min(progress, 70), "澶嶅埗鍦伴渿浣撴枃浠?)
+                self.progressChanged.emit(min(progress, 70), "复制地震体文件")
 
     def _report_index_progress(self, value: int, message: str) -> None:
         mapped_progress = 70 + int((max(0, min(100, value)) / 100.0) * 24)
@@ -12138,7 +12132,7 @@ class SeismicHorizonImportWorker(QObject):
                 self.cancelled.emit()
                 return
 
-            self._emit_progress(78, "姝ｅ湪鍐欏叆鍦伴渿灞備綅缂撳瓨...")
+            self._emit_progress(78, "正在写入地震层位缓存...")
             db = DatabaseManager(self.db_path)
             import_plan = _plan_dataset_import(
                 db.get_datasets_for_project(self.project_id, "horizon"),
@@ -12153,7 +12147,7 @@ class SeismicHorizonImportWorker(QObject):
                 self.cancelled.emit()
                 return
 
-            self._emit_progress(90, "姝ｅ湪鍐欏叆鏁版嵁搴?..")
+            self._emit_progress(90, "正在写入数据库..")
             if import_plan["mode"] == "overwrite":
                 for dataset in import_plan["matched_datasets"]:
                     dataset_id_to_remove = int(_safe_int(_payload_get(dataset, "id"), 0) or 0)
@@ -12174,7 +12168,7 @@ class SeismicHorizonImportWorker(QObject):
                 stored_payload["file_path"],
                 metadata=stored_payload,
             )
-            self._emit_progress(100, "瀵煎叆瀹屾垚")
+            self._emit_progress(100, "导入完成")
             self.finished.emit(
                 {
                     "dataset_id": int(dataset_id),
@@ -12654,7 +12648,7 @@ class SeismicSliceExtractionWorker(QObject):
             db = DatabaseManager(self.db_path)
             seismic_dataset_id = _safe_int(self.request.get("seismic_dataset_id"))
             if seismic_dataset_id is None:
-                raise ValueError("璇烽€夋嫨鍦伴渿浣撴暟鎹€?)
+                raise ValueError("请选择地震体数据。")
 
             raw_tasks = self.request.get("tasks")
             if isinstance(raw_tasks, list) and raw_tasks:
@@ -12662,7 +12656,7 @@ class SeismicSliceExtractionWorker(QObject):
             else:
                 legacy_horizon_dataset_id = _safe_int(self.request.get("horizon_dataset_id"))
                 if legacy_horizon_dataset_id is None:
-                    raise ValueError("璇烽€夋嫨鍦伴渿灞備綅銆?)
+                    raise ValueError("请选择地震层位。")
                 task_payloads = [
                     {
                         "name": str(self.request.get("name") or "").strip(),
@@ -12672,14 +12666,14 @@ class SeismicSliceExtractionWorker(QObject):
                     }
                 ]
             if not task_payloads:
-                raise ValueError("褰撳墠娌℃湁鍙墽琛岀殑鍒囩墖鎻愬彇浠诲姟銆?)
+                raise ValueError("当前没有可执行的切片提取任务。")
 
-            self.progressChanged.emit(4, "姝ｅ湪鍔犺浇鍦伴渿鍒囩墖鎻愬彇浠诲姟")
+            self.progressChanged.emit(4, "正在加载地震切片提取任务")
             seismic_dataset = db.get_dataset("seismic", int(seismic_dataset_id))
             if seismic_dataset is None:
-                raise ValueError("鎵€閫夊湴闇囦綋涓嶅瓨鍦紝鍙兘宸茶鍒犻櫎銆?)
+                raise ValueError("所选地震体不存在，可能已被删除。")
             if int(seismic_dataset["project_id"]) != self.project_id:
-                raise ValueError("鍦伴渿浣撲笉灞炰簬褰撳墠宸ュ尯锛屾棤娉曟彁鍙栧湴闇囧垏鐗囥€?)
+                raise ValueError("地震体不属于当前工区，无法提取地震切片。")
 
             horizon_cache: dict[int, sqlite3.Row] = {}
             total_tasks = max(1, len(task_payloads))
@@ -12690,7 +12684,7 @@ class SeismicSliceExtractionWorker(QObject):
                 stored_payload = None
                 task_name = str(task.get("name") or "").strip()
                 if not task_name:
-                    raise ValueError(f"绗?{task_index} 涓垏鐗囦换鍔＄己灏戝悕绉般€?)
+                    raise ValueError(f"第 {task_index} 个切片任务缺少名称。")
                 task_mode = str(task.get("extract_mode") or self.request.get("extract_mode") or "horizon").strip().lower()
 
                 def emit_task_progress(value: int, message: str, index: int = task_index) -> None:
@@ -12701,13 +12695,13 @@ class SeismicSliceExtractionWorker(QObject):
                 if task_mode == "horizon":
                     horizon_dataset_id = _safe_int(task.get("horizon_dataset_id") or self.request.get("horizon_dataset_id"))
                     if horizon_dataset_id is None:
-                        raise ValueError(f"绗?{task_index} 涓垏鐗囦换鍔＄己灏戝弬鑰冨眰浣嶃€?)
+                        raise ValueError(f"第 {task_index} 个切片任务缺少参考层位。")
                     if int(horizon_dataset_id) not in horizon_cache:
                         horizon_dataset = db.get_dataset("horizon", int(horizon_dataset_id))
                         if horizon_dataset is None:
-                            raise ValueError(f"绗?{task_index} 涓垏鐗囦换鍔″紩鐢ㄧ殑鍦伴渿灞備綅涓嶅瓨鍦ㄣ€?)
+                            raise ValueError(f"第 {task_index} 个切片任务引用的地震层位不存在。")
                         if int(horizon_dataset["project_id"]) != self.project_id:
-                            raise ValueError("鍦伴渿浣撲笌灞備綅涓嶅睘浜庡悓涓€宸ュ尯锛屾棤娉曟彁鍙栧湴闇囧垏鐗囥€?)
+                            raise ValueError("地震体与层位不属于同一工区，无法提取地震切片。")
                         horizon_cache[int(horizon_dataset_id)] = horizon_dataset
                     horizon_dataset = horizon_cache[int(horizon_dataset_id)]
                     offset_ms = float(_safe_float(task.get("offset_ms")) or 0.0)
@@ -12718,33 +12712,33 @@ class SeismicSliceExtractionWorker(QObject):
                         progress_callback=emit_task_progress,
                     )
                     extraction_result["notes"] = (
-                        f"鎸夊眰浣嶁€渰horizon_dataset['name']}鈥濇彁鍙栫殑鍦伴渿鍒囩墖銆?
+                        f"按层位“{horizon_dataset['name']}”提取的地震切片。"
                         if abs(offset_ms) <= 1e-6
-                        else f"鎸夊眰浣嶁€渰horizon_dataset['name']}鈥濆亸绉?{_format_ms_text(offset_ms, include_sign=True)} ms 鎻愬彇鐨勫湴闇囧垏鐗囥€?
+                        else f"按层位“{horizon_dataset['name']}”偏移 {_format_ms_text(offset_ms, include_sign=True)} ms 提取的地震切片。"
                     )
                 elif task_mode == "time":
                     time_ms = _safe_float(task.get("time_ms"))
                     if time_ms is None:
-                        raise ValueError(f"绗?{task_index} 涓垏鐗囦换鍔＄己灏戠洰鏍囨椂闂淬€?)
+                        raise ValueError(f"第 {task_index} 个切片任务缺少目标时间。")
                     extraction_result = _extract_seismic_slice_at_time(
                         seismic_dataset,
                         float(time_ms),
                         progress_callback=emit_task_progress,
                     )
-                    extraction_result["notes"] = f"鎸夊浐瀹氭椂闂?{_format_ms_text(float(time_ms))} ms 鎻愬彇鐨勫湴闇囧垏鐗囥€?
+                    extraction_result["notes"] = f"按固定时间 {_format_ms_text(float(time_ms))} ms 提取的地震切片。"
                 else:
-                    raise ValueError(f"涓嶆敮鎸佺殑鍦伴渿鍒囩墖鎻愬彇鏂瑰紡: {task_mode}")
+                    raise ValueError(f"不支持的地震切片提取方式: {task_mode}")
 
                 extraction_result["name"] = task_name
                 self.progressChanged.emit(
                     6 + int((((task_index - 1) + 0.9) / total_tasks) * 84),
-                    f"[{task_index}/{total_tasks}] 姝ｅ湪鍐欏叆鍦伴渿鍒囩墖缂撳瓨",
+                    f"[{task_index}/{total_tasks}] 正在写入地震切片缓存",
                 )
                 stored_payload = _prepare_seismic_slice_storage(self.workspace_root, self.project_id, extraction_result)
 
                 self.progressChanged.emit(
                     6 + int((((task_index - 1) + 0.97) / total_tasks) * 84),
-                    f"[{task_index}/{total_tasks}] 姝ｅ湪鍐欏叆鏁版嵁搴?,
+                    f"[{task_index}/{total_tasks}] 正在写入数据库",
                 )
                 dataset_id = db.add_dataset(
                     "seismic_slice",
@@ -12759,7 +12753,7 @@ class SeismicSliceExtractionWorker(QObject):
                 created_names.append(str(stored_payload["name"]))
                 stored_payload = None
 
-            self.progressChanged.emit(100, "鍦伴渿鍒囩墖鎻愬彇瀹屾垚")
+            self.progressChanged.emit(100, "地震切片提取完成")
             self.finished.emit(
                 {
                     "project_id": self.project_id,
@@ -12813,7 +12807,7 @@ class DatasetPreviewWorker(QObject):
     @pyqtSlot()
     def run(self) -> None:
         try:
-            self.progressChanged.emit(10, "姝ｅ湪鍚庡彴鍑嗗棰勮鏁版嵁")
+            self.progressChanged.emit(10, "正在后台准备预览数据")
             preview_payload = _build_dataset_preview_payload(
                 self.dataset_type,
                 self.dataset_payload,
@@ -12823,7 +12817,7 @@ class DatasetPreviewWorker(QObject):
             if self._is_cancel_requested():
                 self.cancelled.emit()
                 return
-            self.progressChanged.emit(100, "棰勮鏁版嵁鍔犺浇瀹屾垚")
+            self.progressChanged.emit(100, "预览数据加载完成")
             self.finished.emit(preview_payload)
         except BackgroundTaskCancelledError:
             self.cancelled.emit()
@@ -12860,7 +12854,7 @@ class SyntheticRecordComputationWorker(QObject):
             request = dict(self.request)
             project_id = _safe_int(request.get("project_id"))
             if project_id is None:
-                raise ValueError("褰撳墠娌℃湁鍙敤浜庡悎鎴愯褰曠殑椤圭洰銆?)
+                raise ValueError("当前没有可用于合成记录的项目。")
 
             seismic_option = request.get("seismic_option")
             well_option = request.get("well_option")
@@ -12869,31 +12863,31 @@ class SyntheticRecordComputationWorker(QObject):
             wavelet_source_mode = str(request.get("wavelet_source_mode") or "ricker").strip().lower()
             saved_wavelet_option = request.get("saved_wavelet_option")
             if not isinstance(seismic_option, dict):
-                raise ValueError("璇烽€夋嫨鍦伴渿浣撱€?)
+                raise ValueError("请选择地震体。")
             if not isinstance(well_option, dict):
-                raise ValueError("璇烽€夋嫨浜曞彿銆?)
+                raise ValueError("请选择井号。")
             if not isinstance(dt_option, dict):
-                raise ValueError("璇烽€夋嫨鏃跺樊鏇茬嚎銆?)
+                raise ValueError("请选择时差曲线。")
 
-            self._emit_progress(6, "姝ｅ湪鍔犺浇鍚堟垚璁板綍杈撳叆鏁版嵁")
+            self._emit_progress(6, "正在加载合成记录输入数据")
             seismic_dataset = db.get_dataset("seismic", int(seismic_option["dataset_id"]))
             dt_dataset = db.get_dataset("well_log", int(dt_option["dataset_id"]))
             if seismic_dataset is None or dt_dataset is None:
-                raise ValueError("鍚堟垚璁板綍鎵€闇€鏁版嵁涓嶅瓨鍦紝鍙兘宸茶鍒犻櫎銆?)
+                raise ValueError("合成记录所需数据不存在，可能已被删除。")
 
             rhob_dataset = None
             if isinstance(rhob_option, dict):
                 rhob_dataset = db.get_dataset("well_log", int(rhob_option["dataset_id"]))
                 if rhob_dataset is None:
-                    raise ValueError("鎵€閫夊瘑搴︽洸绾挎暟鎹笉瀛樺湪锛屽彲鑳藉凡琚垹闄ゃ€?)
+                    raise ValueError("所选密度曲线数据不存在，可能已被删除。")
 
             saved_wavelet_payload = None
             if wavelet_source_mode == "saved_wavelet":
                 if not isinstance(saved_wavelet_option, dict):
-                    raise ValueError("璇烽€夋嫨宸蹭繚瀛樼殑鍦伴渿瀛愭尝銆?)
+                    raise ValueError("请选择已保存的地震子波。")
                 saved_wavelet_dataset = db.get_dataset("seismic_wavelet", int(saved_wavelet_option["dataset_id"]))
                 if saved_wavelet_dataset is None:
-                    raise ValueError("鎵€閫夊湴闇囧瓙娉㈡暟鎹笉瀛樺湪锛屽彲鑳藉凡琚垹闄ゃ€?)
+                    raise ValueError("所选地震子波数据不存在，可能已被删除。")
                 saved_wavelet_payload = _load_saved_wavelet_result_payload(saved_wavelet_dataset)
                 saved_wavelet_payload.update(
                     {
@@ -12907,14 +12901,14 @@ class SyntheticRecordComputationWorker(QObject):
                 )
 
             _raise_background_task_cancelled(self._is_cancel_requested)
-            self._emit_progress(18, "姝ｅ湪鎻愬彇娴嬩簳鏇茬嚎")
+            self._emit_progress(18, "正在提取测井曲线")
             dt_curve = _load_cached_well_log_curve_series(
                 db,
                 int(dt_option["dataset_id"]),
                 str(dt_option.get("curve_name") or ""),
             )
             if dt_curve is None:
-                raise ValueError("鎵€閫夋椂宸洸绾挎棤鏈夋晥閲囨牱銆?)
+                raise ValueError("所选时差曲线无有效采样。")
             rhob_curve = None
             if isinstance(rhob_option, dict) and rhob_dataset is not None:
                 rhob_curve = _load_cached_well_log_curve_series(
@@ -12923,7 +12917,7 @@ class SyntheticRecordComputationWorker(QObject):
                     str(rhob_option.get("curve_name") or ""),
                 )
                 if rhob_curve is None:
-                    raise ValueError("鎵€閫夊瘑搴︽洸绾挎棤鏈夋晥閲囨牱銆?)
+                    raise ValueError("所选密度曲线无有效采样。")
 
             _raise_background_task_cancelled(self._is_cancel_requested)
             seismic_trace_payload = _load_cached_nearest_trace_for_well(
@@ -12936,7 +12930,7 @@ class SyntheticRecordComputationWorker(QObject):
             )
 
             _raise_background_task_cancelled(self._is_cancel_requested)
-            self._emit_progress(58, "姝ｅ湪鎵ц鍚堟垚璁板綍璁＄畻")
+            self._emit_progress(58, "正在执行合成记录璁＄畻")
             result = _compute_well_tie_result(
                 dt_curve,
                 rhob_curve,
@@ -12960,7 +12954,7 @@ class SyntheticRecordComputationWorker(QObject):
                     "seismic_dataset_id": int(seismic_dataset["id"]),
                     "seismic_dataset_name": str(seismic_dataset["name"] or ""),
                     "dt_curve_name": str(dt_option.get("curve_name") or ""),
-                    "rhob_curve_name": str(rhob_option.get("curve_name") or "甯告暟瀵嗗害") if isinstance(rhob_option, dict) else "甯告暟瀵嗗害",
+                    "rhob_curve_name": str(rhob_option.get("curve_name") or "常数密度") if isinstance(rhob_option, dict) else "常数密度",
                     "saved_wavelet_name": (
                         str((saved_wavelet_option or {}).get("name") or "")
                         if isinstance(saved_wavelet_option, dict)
@@ -12972,7 +12966,7 @@ class SyntheticRecordComputationWorker(QObject):
                 }
             )
             _raise_background_task_cancelled(self._is_cancel_requested)
-            self._emit_progress(94, "姝ｅ湪鍑嗗鍚堟垚璁板綍鏄剧ず缂撳瓨")
+            self._emit_progress(94, "正在准备合成记录显示缓存")
             result["preview_track_payloads"] = SyntheticRecordStripPage._build_result_track_payloads(
                 result,
                 preview_mode=True,
@@ -12985,7 +12979,7 @@ class SyntheticRecordComputationWorker(QObject):
                 repeat_count=10,
             )
             _raise_background_task_cancelled(self._is_cancel_requested)
-            self._emit_progress(100, "鍚堟垚璁板綍瀹屾垚")
+            self._emit_progress(100, "合成记录完成")
             self.finished.emit(result)
         except BackgroundTaskCancelledError:
             self.cancelled.emit()
@@ -13024,17 +13018,17 @@ class WaveletExtractionWorker(QObject):
             request = dict(self.request)
             project_id = _safe_int(request.get("project_id"))
             if project_id is None:
-                raise ValueError("褰撳墠娌℃湁鍙敤浜庡瓙娉㈡彁鍙栫殑宸ュ尯銆?)
+                raise ValueError("当前没有可用于子波提取的工区。")
 
             method_key = str(request.get("method_key") or "stat_autocorr").strip().lower()
             seismic_option = request.get("seismic_option")
             if not isinstance(seismic_option, dict):
-                raise ValueError("璇烽€夋嫨鍦伴渿浣撱€?)
+                raise ValueError("请选择地震体。")
 
-            self._emit_progress(6, "姝ｅ湪鍔犺浇瀛愭尝鎻愬彇杈撳叆鏁版嵁")
+            self._emit_progress(6, "正在加载子波提取输入数据")
             seismic_dataset = db.get_dataset("seismic", int(seismic_option["dataset_id"]))
             if seismic_dataset is None:
-                raise ValueError("瀛愭尝鎻愬彇鎵€闇€鏁版嵁涓嶅瓨鍦紝鍙兘宸茬粡琚垹闄ゃ€?)
+                raise ValueError("子波提取所需数据不存在，可能已经被删除。")
             regularization_value = (
                 float(request.get("regularization"))
                 if request.get("regularization") is not None
@@ -13074,29 +13068,29 @@ class WaveletExtractionWorker(QObject):
                 dt_option = request.get("dt_option")
                 rhob_option = request.get("rhob_option")
                 if not isinstance(well_option, dict):
-                    raise ValueError("璇烽€夋嫨浜曞彿銆?)
+                    raise ValueError("请选择井号。")
                 if not isinstance(dt_option, dict):
-                    raise ValueError("璇烽€夋嫨鏃跺樊鏇茬嚎銆?)
+                    raise ValueError("请选择时差曲线。")
 
                 dt_dataset = db.get_dataset("well_log", int(dt_option["dataset_id"]))
                 if dt_dataset is None:
-                    raise ValueError("鎵€閫夋椂宸洸绾挎暟鎹笉瀛樺湪锛屽彲鑳藉凡缁忚鍒犻櫎銆?)
+                    raise ValueError("所选时差曲线数据不存在，可能已经被删除。")
 
                 rhob_dataset = None
                 if isinstance(rhob_option, dict):
                     rhob_dataset = db.get_dataset("well_log", int(rhob_option["dataset_id"]))
                     if rhob_dataset is None:
-                        raise ValueError("鎵€閫夊瘑搴︽洸绾挎暟鎹笉瀛樺湪锛屽彲鑳藉凡缁忚鍒犻櫎銆?)
+                        raise ValueError("所选密度曲线数据不存在，可能已经被删除。")
 
                 _raise_background_task_cancelled(self._is_cancel_requested)
-                self._emit_progress(18, "姝ｅ湪鎻愬彇娴嬩簳鏇茬嚎")
+                self._emit_progress(18, "正在提取测井曲线")
                 dt_curve = _load_cached_well_log_curve_series(
                     db,
                     int(dt_option["dataset_id"]),
                     str(dt_option.get("curve_name") or ""),
                 )
                 if dt_curve is None:
-                    raise ValueError("鎵€閫夋椂宸洸绾挎病鏈夋湁鏁堥噰鏍枫€?)
+                    raise ValueError("所选时差曲线没有有效采样。")
                 rhob_curve = None
                 if isinstance(rhob_option, dict) and rhob_dataset is not None:
                     rhob_curve = _load_cached_well_log_curve_series(
@@ -13105,7 +13099,7 @@ class WaveletExtractionWorker(QObject):
                         str(rhob_option.get("curve_name") or ""),
                     )
                     if rhob_curve is None:
-                        raise ValueError("鎵€閫夊瘑搴︽洸绾挎病鏈夋湁鏁堥噰鏍枫€?)
+                        raise ValueError("所选密度曲线没有有效采样。")
 
                 _raise_background_task_cancelled(self._is_cancel_requested)
                 seismic_trace_payload = _load_cached_nearest_trace_for_well(
@@ -13117,7 +13111,7 @@ class WaveletExtractionWorker(QObject):
                 )
 
                 _raise_background_task_cancelled(self._is_cancel_requested)
-                self._emit_progress(58, "姝ｅ湪鎵ц浜曢渿鑱斿悎纭畾娉曞瓙娉㈡彁鍙?)
+                self._emit_progress(58, "正在执行井震联合确定法子波提取")
                 result = _compute_near_well_wavelet_result(
                     dt_curve,
                     rhob_curve,
@@ -13133,14 +13127,14 @@ class WaveletExtractionWorker(QObject):
                         "well_name": str(well_option.get("well_name") or ""),
                         "dt_curve_name": str(dt_option.get("curve_name") or ""),
                         "rhob_curve_name": (
-                            str(rhob_option.get("curve_name") or "甯告暟瀵嗗害")
+                            str(rhob_option.get("curve_name") or "常数密度")
                             if isinstance(rhob_option, dict)
-                            else "甯告暟瀵嗗害"
+                            else "常数密度"
                         ),
                     }
                 )
             else:
-                raise ValueError("褰撳墠瀛愭尝鎻愬彇鏂规硶涓嶅彈鏀寔銆?)
+                raise ValueError("当前子波提取方法不受支持。")
 
             _raise_background_task_cancelled(self._is_cancel_requested)
             project = db.get_project(int(project_id))
@@ -13158,7 +13152,7 @@ class WaveletExtractionWorker(QObject):
                     ),
                 }
             )
-            self._emit_progress(100, "鍦伴渿瀛愭尝鎻愬彇瀹屾垚")
+            self._emit_progress(100, "地震子波提取完成")
             self.finished.emit(result)
         except BackgroundTaskCancelledError:
             self.cancelled.emit()
@@ -13180,7 +13174,7 @@ def _load_inline_section(
         if progress_callback is not None:
             progress_callback(int(max(0, min(100, value))), message)
 
-    emit_progress(3, "鍑嗗鍓栭潰绱㈠紩")
+    emit_progress(3, "准备剖面索引")
     resolved_index_dir = _ensure_inline_index(
         file_path,
         inline_field,
@@ -13191,13 +13185,13 @@ def _load_inline_section(
     use_index = _has_inline_index(resolved_index_dir)
 
     if use_index:
-        emit_progress(26, "璇诲彇Inline绱㈠紩")
+        emit_progress(26, "璇诲彇Inline索引")
         trace_indices, sorted_crosslines, sample_values = _load_section_from_index(
             resolved_index_dir,
             inline_no,
             "inline",
         )
-        emit_progress(32, "绱㈠紩瀹氫綅瀹屾垚")
+        emit_progress(32, "索引定位完成")
     else:
         with segyio.open(file_path, "r", ignore_geometry=True) as segy_file:
             trace_count = len(segy_file.trace)
@@ -13214,10 +13208,10 @@ def _load_inline_section(
                         matched_indices.append(trace_index)
                         matched_crosslines.append(int(header.get(crossline_field, len(matched_indices))))
                 ratio = end / max(1, trace_count)
-                emit_progress(5 + int(45 * ratio), "鎵弿Inline瀵瑰簲閬?)
+                emit_progress(5 + int(45 * ratio), "扫描 Inline 对应道集")
 
         if not matched_indices:
-            raise ValueError(f"鏈壘鍒?Inline={inline_no} 鐨勫湴闇囬亾銆?)
+            raise ValueError(f"未找到 Inline={inline_no} 对应的地震道。")
 
         order = np.argsort(np.asarray(matched_crosslines, dtype=np.int64))
         trace_indices = np.asarray([matched_indices[idx] for idx in order], dtype=np.int64)
@@ -13231,9 +13225,9 @@ def _load_inline_section(
             section[index - 1, :] = np.asarray(segy_file.trace[int(trace_index)], dtype=np.float32)
             ratio = index / max(1, total_matches)
             start_progress = 38 if use_index else 55
-            emit_progress(start_progress + int((100 - start_progress) * ratio), "璇诲彇Inline鍓栭潰")
+            emit_progress(start_progress + int((100 - start_progress) * ratio), "读取 Inline 剖面")
 
-    emit_progress(100, "鍓栭潰鍔犺浇瀹屾垚")
+    emit_progress(100, "剖面加载完成")
     return {
         "inline_no": int(inline_no),
         "crosslines": sorted_crosslines,
@@ -13255,7 +13249,7 @@ def _load_crossline_section(
         if progress_callback is not None:
             progress_callback(int(max(0, min(100, value))), message)
 
-    emit_progress(3, "鍑嗗鍓栭潰绱㈠紩")
+    emit_progress(3, "准备剖面索引")
     resolved_index_dir = _ensure_crossline_index(
         file_path,
         inline_field,
@@ -13266,13 +13260,13 @@ def _load_crossline_section(
     use_index = _has_crossline_index(resolved_index_dir)
 
     if use_index:
-        emit_progress(26, "璇诲彇Crossline绱㈠紩")
+        emit_progress(26, "璇诲彇Crossline索引")
         trace_indices, sorted_inlines, sample_values = _load_section_from_index(
             resolved_index_dir,
             crossline_no,
             "crossline",
         )
-        emit_progress(32, "绱㈠紩瀹氫綅瀹屾垚")
+        emit_progress(32, "索引定位完成")
     else:
         with segyio.open(file_path, "r", ignore_geometry=True) as segy_file:
             trace_count = len(segy_file.trace)
@@ -13289,10 +13283,10 @@ def _load_crossline_section(
                         matched_indices.append(trace_index)
                         matched_inlines.append(int(header.get(inline_field, len(matched_indices))))
                 ratio = end / max(1, trace_count)
-                emit_progress(5 + int(45 * ratio), "鎵弿Crossline瀵瑰簲閬?)
+                emit_progress(5 + int(45 * ratio), "扫描 Crossline 对应道集")
 
         if not matched_indices:
-            raise ValueError(f"鏈壘鍒?Crossline={crossline_no} 鐨勫湴闇囬亾銆?)
+            raise ValueError(f"未找到 Crossline={crossline_no} 对应的地震道。")
 
         order = np.argsort(np.asarray(matched_inlines, dtype=np.int64))
         trace_indices = np.asarray([matched_indices[idx] for idx in order], dtype=np.int64)
@@ -13306,9 +13300,9 @@ def _load_crossline_section(
             section[index - 1, :] = np.asarray(segy_file.trace[int(trace_index)], dtype=np.float32)
             ratio = index / max(1, total_matches)
             start_progress = 38 if use_index else 55
-            emit_progress(start_progress + int((100 - start_progress) * ratio), "璇诲彇Crossline鍓栭潰")
+            emit_progress(start_progress + int((100 - start_progress) * ratio), "读取 Crossline 剖面")
 
-    emit_progress(100, "鍓栭潰鍔犺浇瀹屾垚")
+    emit_progress(100, "剖面加载完成")
     return {
         "crossline_no": int(crossline_no),
         "inlines": sorted_inlines,
@@ -13330,7 +13324,7 @@ def _load_inline_section(
         if progress_callback is not None:
             progress_callback(int(max(0, min(100, value))), message)
 
-    emit_progress(3, "鍑嗗鍓栭潰缂撳瓨绱㈠紩")
+    emit_progress(3, "准备剖面缓存索引")
     resolved_index_dir = _ensure_seismic_memmap_index(
         file_path,
         {"inline_field": inline_field, "crossline_field": crossline_field},
@@ -13346,16 +13340,16 @@ def _load_inline_section(
         sample_values = np.asarray(samples, dtype=np.float64, copy=True)
         inline_position = int(np.searchsorted(inline_axis, int(inline_no)))
         if inline_position >= inline_axis.size or int(round(float(inline_axis[inline_position]))) != int(inline_no):
-            raise ValueError(f"鏈壘鍒?Inline={inline_no} 鐨勫湴闇囬亾銆?)
+            raise ValueError(f"未找到 Inline={inline_no} 对应的地震道。")
         valid_cross_positions = np.flatnonzero(np.asarray(trace_mask[inline_position, :], dtype=np.uint8) > 0).astype(np.int64, copy=False)
         if valid_cross_positions.size == 0:
-            raise ValueError(f"Inline={inline_no} 娌℃湁鍙敤鍦伴渿閬撱€?)
+            raise ValueError(f"Inline={inline_no} 没有可用地震道。")
 
-        emit_progress(38, "姝ｅ湪璇诲彇 Inline 鍓栭潰")
+        emit_progress(38, "正在读取 Inline 剖面")
         section = np.asarray(cube[inline_position, valid_cross_positions, :], dtype=np.float32)
         if section.ndim == 1:
             section = section[np.newaxis, :]
-        emit_progress(100, "鍓栭潰鍔犺浇瀹屾垚")
+        emit_progress(100, "剖面加载完成")
         return {
             "inline_no": int(inline_no),
             "crosslines": np.asarray(crossline_axis[valid_cross_positions], dtype=np.float64),
@@ -13380,7 +13374,7 @@ def _load_crossline_section(
         if progress_callback is not None:
             progress_callback(int(max(0, min(100, value))), message)
 
-    emit_progress(3, "鍑嗗鍓栭潰缂撳瓨绱㈠紩")
+    emit_progress(3, "准备剖面缓存索引")
     resolved_index_dir = _ensure_seismic_memmap_index(
         file_path,
         {"inline_field": inline_field, "crossline_field": crossline_field},
@@ -13397,14 +13391,14 @@ def _load_crossline_section(
         sample_values = np.asarray(samples, dtype=np.float64, copy=True)
         crossline_position = int(np.searchsorted(crossline_axis, int(crossline_no)))
         if crossline_position >= crossline_axis.size or int(round(float(crossline_axis[crossline_position]))) != int(crossline_no):
-            raise ValueError(f"鏈壘鍒?Crossline={crossline_no} 鐨勫湴闇囬亾銆?)
+            raise ValueError(f"未找到 Crossline={crossline_no} 对应的地震道。")
         valid_inline_positions = np.flatnonzero(
             np.asarray(trace_mask[:, crossline_position], dtype=np.uint8) > 0
         ).astype(np.int64, copy=False)
         if valid_inline_positions.size == 0:
-            raise ValueError(f"Crossline={crossline_no} 娌℃湁鍙敤鍦伴渿閬撱€?)
+            raise ValueError(f"Crossline={crossline_no} 没有可用地震道。")
 
-        emit_progress(38, "姝ｅ湪璇诲彇 Crossline 鍓栭潰")
+        emit_progress(38, "正在读取 Crossline 剖面")
         if _crossline_memmap_ready(resolved_index_dir):
             try:
                 crossline_cube, _crossline_meta = _open_crossline_cube_memmap(resolved_index_dir)
@@ -13417,7 +13411,7 @@ def _load_crossline_section(
             section = np.asarray(cube[valid_inline_positions, crossline_position, :], dtype=np.float32)
         if section.ndim == 1:
             section = section[np.newaxis, :]
-        emit_progress(100, "鍓栭潰鍔犺浇瀹屾垚")
+        emit_progress(100, "剖面加载完成")
         return {
             "crossline_no": int(crossline_no),
             "inlines": np.asarray(inline_axis[valid_inline_positions], dtype=np.float64),
@@ -13443,7 +13437,7 @@ def _load_crossline_section_staged(
         if progress_callback is not None:
             progress_callback(int(max(0, min(100, value))), str(message))
 
-    emit_progress(3, "鍑嗗鍓栭潰缂撳瓨绱㈠紩")
+    emit_progress(3, "准备剖面缓存索引")
     resolved_index_dir = _ensure_seismic_memmap_index(
         file_path,
         {"inline_field": inline_field, "crossline_field": crossline_field},
@@ -13468,7 +13462,7 @@ def _load_crossline_section_staged(
     )
     cached_payload = _get_section_slice_cache(slice_cache_key)
     if cached_payload is not None:
-        emit_progress(100, "宸插懡涓墫闈㈢紦瀛?)
+        emit_progress(100, "已命中剖面缓存")
         return cached_payload
 
     inline_numbers, crossline_numbers, samples, trace_mask = _load_seismic_volume_arrays(
@@ -13486,17 +13480,17 @@ def _load_crossline_section_staged(
         else:
             crossline_position = int(np.searchsorted(crossline_axis, int(crossline_no)))
             if crossline_position >= crossline_axis.size or int(round(float(crossline_axis[crossline_position]))) != int(crossline_no):
-                raise ValueError(f"鏈壘鍒?Crossline={crossline_no} 鐨勫湴闇囬亾銆?)
+                raise ValueError(f"未找到 Crossline={crossline_no} 对应的地震道。")
         if crossline_position < 0 or crossline_position >= int(crossline_axis.size):
-            raise ValueError(f"鏈壘鍒?Crossline={crossline_no} 鐨勫湴闇囬亾銆?)
+            raise ValueError(f"未找到 Crossline={crossline_no} 对应的地震道。")
 
         valid_inline_positions = np.flatnonzero(
             np.asarray(trace_mask[:, crossline_position], dtype=np.uint8) > 0
         ).astype(np.int64, copy=False)
         if valid_inline_positions.size == 0:
-            raise ValueError(f"Crossline={crossline_no} 娌℃湁鍙敤鍦伴渿閬撱€?)
+            raise ValueError(f"Crossline={crossline_no} 没有可用地震道。")
 
-        emit_progress(36, "姝ｅ湪璇诲彇 Crossline 鍓栭潰")
+        emit_progress(36, "正在璇诲彇 Crossline 剖面")
         if not preview_mode:
             try:
                 _ensure_crossline_memmap_cache(
@@ -13525,7 +13519,7 @@ def _load_crossline_section_staged(
             "section": np.asarray(section, dtype=np.float32),
             "index_dir": resolved_index_dir,
         }
-        emit_progress(100, "鍓栭潰鍔犺浇瀹屾垚")
+        emit_progress(100, "剖面加载完成")
         return _put_section_slice_cache(slice_cache_key, payload)
     finally:
         for array in (inline_numbers, crossline_numbers, samples, trace_mask, cube, crossline_cube):
@@ -13560,7 +13554,7 @@ class SeismicSectionWorker(CancellableBackgroundWorker):
                         inline_field,
                         crossline_field,
                         index_dir=resolved_index_dir,
-                        progress_callback=lambda value, message: self._report_progress(int(value * 0.45), f"棰勮: {message}"),
+                        progress_callback=lambda value, message: self._report_progress(int(value * 0.45), f"预览: {message}"),
                         preview_mode=True,
                     )
                 except Exception:
@@ -13573,7 +13567,7 @@ class SeismicSectionWorker(CancellableBackgroundWorker):
                     inline_field,
                     crossline_field,
                     index_dir=resolved_index_dir,
-                    progress_callback=lambda value, message: self._report_progress(45 + int(value * 0.55), f"绮剧粏: {message}"),
+                    progress_callback=lambda value, message: self._report_progress(45 + int(value * 0.55), f"精细: {message}"),
                     preview_mode=False,
                 )
             else:
@@ -13753,21 +13747,21 @@ class ArbitraryHorizonOverlayWorker(CancellableBackgroundWorker):
 class ProjectEditDialog(QDialog):
     def __init__(self, project: sqlite3.Row | None = None, parent: QWidget | None = None):
         super().__init__(parent)
-        self.setWindowTitle("缂栬緫宸ュ尯")
+        self.setWindowTitle("编辑工区")
         self.resize(460, 280)
 
         root_layout = QVBoxLayout(self)
         form_layout = QGridLayout()
 
-        form_layout.addWidget(QLabel("宸ュ尯鍚嶇О"), 0, 0)
+        form_layout.addWidget(QLabel("工区名称"), 0, 0)
         self.name_edit = QLineEdit(project["name"] if project is not None else "")
         form_layout.addWidget(self.name_edit, 0, 1)
 
-        form_layout.addWidget(QLabel("鍖哄煙"), 1, 0)
+        form_layout.addWidget(QLabel("区域"), 1, 0)
         self.area_edit = QLineEdit(project["area"] if project is not None else "")
         form_layout.addWidget(self.area_edit, 1, 1)
 
-        form_layout.addWidget(QLabel("璇存槑"), 2, 0)
+        form_layout.addWidget(QLabel("说明"), 2, 0)
         self.description_edit = QTextEdit()
         self.description_edit.setPlainText(project["description"] if project is not None else "")
         form_layout.addWidget(self.description_edit, 2, 1)
@@ -13776,8 +13770,8 @@ class ProjectEditDialog(QDialog):
 
         button_row = QHBoxLayout()
         button_row.addStretch()
-        self.save_button = QPushButton("淇濆瓨")
-        self.cancel_button = QPushButton("鍙栨秷")
+        self.save_button = QPushButton("保存")
+        self.cancel_button = QPushButton("取消")
         button_row.addWidget(self.save_button)
         button_row.addWidget(self.cancel_button)
         root_layout.addLayout(button_row)
@@ -13787,7 +13781,7 @@ class ProjectEditDialog(QDialog):
 
     def _accept_with_validation(self) -> None:
         if not self.name_edit.text().strip():
-            QMessageBox.warning(self, "鎻愮ず", "璇疯緭鍏ュ伐鍖哄悕绉般€?)
+            QMessageBox.warning(self, "提示", "请输入工区名称。")
             return
         self.accept()
 
@@ -13808,17 +13802,17 @@ class ProjectManagementDialog(QDialog):
         self.delete_callback = delete_callback
         self.projects_changed = False
 
-        self.setWindowTitle("宸ュ尯绠＄悊")
+        self.setWindowTitle("工区管理")
         self.resize(900, 520)
 
         root_layout = QVBoxLayout(self)
 
-        self.summary_label = QLabel("绠＄悊褰撳墠鏁版嵁搴撲腑鐨勫伐鍖猴紝鍙紪杈戝伐鍖轰俊鎭垨鍒犻櫎宸ュ尯銆?)
+        self.summary_label = QLabel("管理当前数据库中的工区，可编辑工区信息或删除工区。")
         root_layout.addWidget(self.summary_label)
 
         self.project_table = QTableWidget(0, 9)
         self.project_table.setHorizontalHeaderLabels(
-            ["褰撳墠", "宸ュ尯鍚嶇О", "鍖哄煙", "璇存槑", "鍒涘缓鏃ユ湡", "鍦伴渿浣?, "浜曚綅", "娴嬩簳", f"鐢熶骇+{SEISMIC_HORIZON_LABEL}+鍒囩墖"]
+            ["当前", "工区名称", "区域", "说明", "创建日期", "地震体", "井位", "测井", f"生产+{SEISMIC_HORIZON_LABEL}+切片"]
         )
         self.project_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.project_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -13834,9 +13828,9 @@ class ProjectManagementDialog(QDialog):
         root_layout.addWidget(self.project_table, 1)
 
         button_row = QHBoxLayout()
-        self.edit_button = QPushButton("缂栬緫宸ュ尯")
-        self.delete_button = QPushButton("鍒犻櫎宸ュ尯")
-        self.close_button = QPushButton("鍏抽棴")
+        self.edit_button = QPushButton("编辑工区")
+        self.delete_button = QPushButton("删除工区")
+        self.close_button = QPushButton("关闭")
         button_row.addWidget(self.edit_button)
         button_row.addWidget(self.delete_button)
         button_row.addStretch()
@@ -13872,7 +13866,7 @@ class ProjectManagementDialog(QDialog):
             counts = self.db.get_project_dataset_counts(project_id)
             total_other = int(counts["production"]) + int(counts["horizon"]) + int(counts["seismic_slice"])
             row_values = [
-                "褰撳墠" if project_id == self.current_project_id else "",
+                "当前" if project_id == self.current_project_id else "",
                 project["name"],
                 project["area"] or "-",
                 project["description"] or "-",
@@ -13898,17 +13892,17 @@ class ProjectManagementDialog(QDialog):
 
         self.edit_button.setEnabled(bool(projects))
         self.delete_button.setEnabled(bool(projects))
-        self.summary_label.setText(f"褰撳墠鍏辨湁 {len(projects)} 涓伐鍖恒€?)
+        self.summary_label.setText(f"当前共有 {len(projects)} 个工区。")
 
     def _edit_selected_project(self) -> None:
         project_id = self._selected_project_id()
         if project_id is None:
-            QMessageBox.information(self, "鎻愮ず", "璇峰厛閫夋嫨涓€涓伐鍖恒€?)
+            QMessageBox.information(self, "提示", "请先选择一个工区。")
             return
 
         project = self.db.get_project(project_id)
         if project is None:
-            QMessageBox.warning(self, "鎻愮ず", "鎵€閫夊伐鍖轰笉瀛樺湪锛屽垪琛ㄥ皢鍒锋柊銆?)
+            QMessageBox.warning(self, "提示", "所选工区不存在，列表将刷新。")
             self._load_projects()
             return
 
@@ -13920,7 +13914,7 @@ class ProjectManagementDialog(QDialog):
         try:
             self.update_callback(project_id, values["name"], values["area"], values["description"])
         except sqlite3.IntegrityError:
-            QMessageBox.warning(self, "鎻愮ず", "宸ュ尯鍚嶇О宸插瓨鍦紝璇蜂娇鐢ㄥ叾浠栧悕绉般€?)
+            QMessageBox.warning(self, "提示", "工区名称已存在，请使用其他名称。")
             return
 
         self.projects_changed = True
@@ -13929,7 +13923,7 @@ class ProjectManagementDialog(QDialog):
     def _delete_selected_project(self) -> None:
         project_id = self._selected_project_id()
         if project_id is None:
-            QMessageBox.information(self, "鎻愮ず", "璇峰厛閫夋嫨涓€涓伐鍖恒€?)
+            QMessageBox.information(self, "提示", "请先选择一个工区。")
             return
 
         if not self.delete_callback(project_id):
@@ -14803,12 +14797,12 @@ class DatabaseManager:
         cursor = self.conn.cursor()
         cursor.execute(
             "INSERT INTO projects (name, area, description, created_at) VALUES (?, ?, ?, ?)",
-            ("娓ゆ捣婀剧泦鍦板寳鍖?, "Bohai Bay", "鍦伴渿-娴嬩簳-鐢熶骇涓€浣撳寲瑙ｉ噴宸ュ尯", today),
+            ("渤海湾盆地北区", "Bohai Bay", "地震-测井-生产一体化解释工区", today),
         )
         project_a = cursor.lastrowid
         cursor.execute(
             "INSERT INTO projects (name, area, description, created_at) VALUES (?, ?, ?, ?)",
-            ("濉旈噷鏈ㄨタ鍖楅儴", "Tarim", "娣卞眰纰抽吀鐩愬博鍌ㄥ眰绮剧粏瑙ｉ噴宸ュ尯", today),
+            ("塔里木西北部", "Tarim", "深层碳酸盐岩储层精细解释工区", today),
         )
         project_b = cursor.lastrowid
 
@@ -14821,7 +14815,7 @@ class DatabaseManager:
             """,
             (
                 project_a,
-                "鍖楀尯鍙犲悗鏃堕棿鍋忕Щ浣?,
+                "北区叠后时间偏移体",
                 r"G:\demo_data\seismic\north_poststack.sgy",
                 1200,
                 1640,
@@ -14830,7 +14824,7 @@ class DatabaseManager:
                 0,
                 4000,
                 2,
-                "涓诲姏涓夌淮鍦伴渿浣擄紝瑕嗙洊閲嶇偣寮€鍙戝尯鍧椼€?,
+                "主力三维地震体，覆盖重点开发区块。",
                 today,
             ),
         )
@@ -14843,7 +14837,7 @@ class DatabaseManager:
             """,
             (
                 project_b,
-                "濉旇タ鍖楀彔鍓嶅彔鍚庤仈鍚堣В閲婁綋",
+                "塔西北叠前叠后联合解释体",
                 r"G:\demo_data\seismic\tarim_joint_cube.sgy",
                 3100,
                 3560,
@@ -14852,7 +14846,7 @@ class DatabaseManager:
                 0,
                 5000,
                 4,
-                "鐢ㄤ簬鏂璇嗗埆涓庡眰浣嶇簿缁嗚拷韪€?,
+                "用于断裂识别与层位精细追踪。",
                 today,
             ),
         )
@@ -14865,13 +14859,13 @@ class DatabaseManager:
             """,
             (
                 project_a,
-                "Well-A 缁煎悎娴嬩簳鏇茬嚎",
+                "Well-A 综合测井曲线",
                 "Well-A",
                 r"G:\demo_data\logs\Well-A.las",
                 1200,
                 2650,
                 json.dumps(self._demo_log_curves(seed=1)),
-                "鍖呭惈 GR銆丷HOB銆丯PHI 鍙?RT 鏇茬嚎銆?,
+                "包含 GR、RHOB、NPHI 及 RT 曲线。",
                 today,
             ),
         )
@@ -14883,13 +14877,13 @@ class DatabaseManager:
             """,
             (
                 project_b,
-                "Well-T3 鍌ㄥ眰璇勪环娴嬩簳",
+                "Well-T3 储层评价测井",
                 "Well-T3",
                 r"G:\demo_data\logs\Well-T3.las",
                 3100,
                 5150,
                 json.dumps(self._demo_log_curves(seed=5)),
-                "閲嶇偣灞傛涓哄ゥ闄剁郴鍌ㄥ眰銆?,
+                "重点层段为奥陶系储层。",
                 today,
             ),
         )
@@ -14902,13 +14896,13 @@ class DatabaseManager:
             """,
             (
                 project_a,
-                "Well-A 鏈堜骇閲忔洸绾?,
+                "Well-A 月产量曲线",
                 "Well-A",
                 r"G:\demo_data\production\Well-A.csv",
                 "2024-01-01",
                 "2024-12-01",
                 json.dumps(self._demo_production_series(seed=2)),
-                "鍖呭惈鏈堜骇娌广€佷骇姘村拰浜ф皵鏁版嵁銆?,
+                "包含月产油、产水和产气数据。",
                 today,
             ),
         )
@@ -14920,13 +14914,13 @@ class DatabaseManager:
             """,
             (
                 project_b,
-                "Well-T3 鏃ヤ骇閲忕粺璁?,
+                "Well-T3 日产量统计",
                 "Well-T3",
                 r"G:\demo_data\production\Well-T3.csv",
                 "2025-01-01",
                 "2025-12-01",
                 json.dumps(self._demo_production_series(seed=7)),
-                "鍘嬭鍚庝骇閲忓搷搴旇窡韪€?,
+                "压裂后产量响应跟踪。",
                 today,
             ),
         )
@@ -14939,13 +14933,13 @@ class DatabaseManager:
             """,
             (
                 project_a,
-                "T6 涓诲姏灞備綅",
+                "T6 主力层位",
                 r"G:\demo_data\horizon\T6.dat",
                 1820,
                 2360,
                 72,
                 68,
-                "寮€鍙戝眰浣嶆瀯閫犲浘涓庡帤搴﹀浘缁煎悎瑙ｉ噴銆?,
+                "开发层位构造图与厚度图综合解释。",
                 today,
             ),
         )
@@ -14957,13 +14951,13 @@ class DatabaseManager:
             """,
             (
                 project_b,
-                "O1 椤剁晫灞備綅",
+                "O1 顶界层位",
                 r"G:\demo_data\horizon\O1_top.dat",
                 4020,
                 4680,
                 84,
                 82,
-                "鐢ㄤ簬濂ラ櫠绯诲偍灞傞《鐣岀簿缁嗘瀯閫犳仮澶嶃€?,
+                "用于奥陶系储层顶界精细构造恢复。",
                 today,
             ),
         )
@@ -15262,7 +15256,7 @@ class DatabaseManager:
                     float(seismic_meta.get("time_min_ms", 0)),
                     float(seismic_meta.get("time_max_ms", 4500)),
                     float(seismic_meta.get("sample_interval_ms", 2)),
-                    seismic_meta.get("notes", "鏂板鍏ュ湴闇囨暟鎹綋銆?),
+                    seismic_meta.get("notes", "新导入地震数据体。"),
                     today,
                 ),
             )
@@ -15295,7 +15289,7 @@ class DatabaseManager:
                     float(_safe_float(slice_meta.get("time_max_ms")) or 0.0),
                     float(_safe_float(slice_meta.get("value_min")) or 0.0),
                     float(_safe_float(slice_meta.get("value_max")) or 0.0),
-                    slice_meta.get("notes", "鏂扮敓鎴愬湴闇囧垏鐗囥€?),
+                    slice_meta.get("notes", "新生成地震切片。"),
                     today,
                 ),
             )
@@ -15326,7 +15320,7 @@ class DatabaseManager:
                     float(_safe_float(wavelet_meta.get("wavelet_length_ms")) or 0.0),
                     int(_safe_int(wavelet_meta.get("wavelet_sample_count"), 0) or 0),
                     str(wavelet_meta.get("result_json") or "{}"),
-                    wavelet_meta.get("notes", "淇濆瓨鐨勫湴闇囧瓙娉㈡彁鍙栫粨鏋溿€?),
+                    wavelet_meta.get("notes", "保存的地震子波提取结果。"),
                     today,
                 ),
             )
@@ -15350,7 +15344,7 @@ class DatabaseManager:
                     float(well_location_meta.get("y_max", 0.0)),
                     well_location_meta.get("wells_json", "[]"),
                     well_location_meta.get("columns_json", "{}"),
-                    well_location_meta.get("notes", "鏂板鍏ヤ簳浣嶄俊鎭€?),
+                    well_location_meta.get("notes", "新导入井位信息。"),
                     today,
                 ),
             )
@@ -15395,7 +15389,7 @@ class DatabaseManager:
                     float(well_log_meta.get("depth_top", 1500)),
                     float(well_log_meta.get("depth_bottom", 3200)),
                     well_log_meta.get("curves_json", json.dumps(self._demo_log_curves(seed=len(name) + project_id))),
-                    well_log_meta.get("notes", "鏂板鍏ユ祴浜曟洸绾裤€?),
+                    well_log_meta.get("notes", "新导入测井曲线。"),
                     today,
                 ),
             )
@@ -15418,7 +15412,7 @@ class DatabaseManager:
                     float(stratigraphy_meta.get("bottom_depth_max", 0.0)),
                     stratigraphy_meta.get("layers_json", "[]"),
                     stratigraphy_meta.get("columns_json", "{}"),
-                    stratigraphy_meta.get("notes", "鏂板鍏ュ湴璐ㄥ垎灞傛暟鎹€?),
+                    stratigraphy_meta.get("notes", "新导入地质分层数据。"),
                     today,
                 ),
             )
@@ -15437,7 +15431,7 @@ class DatabaseManager:
                     "2025-01-01",
                     "2025-12-01",
                     json.dumps(self._demo_production_series(seed=project_id + len(name))),
-                    "鏂板鍏ョ敓浜ф洸绾裤€?,
+                    "新导入生产曲线。",
                     today,
                 ),
             )
@@ -15457,12 +15451,12 @@ class DatabaseManager:
                     float(horizon_meta.get("z_max", 0.0)),
                     int(horizon_meta.get("grid_nx", 0)),
                     int(horizon_meta.get("grid_ny", 0)),
-                    horizon_meta.get("notes", "鏂板鍏ュ湴闇囧眰浣嶆暟鎹€?),
+                    horizon_meta.get("notes", "新导入地震层位数据。"),
                     today,
                 ),
             )
         else:
-            raise ValueError(f"鏈煡鏁版嵁绫诲瀷: {dataset_type}")
+            raise ValueError(f"未知数据类型: {dataset_type}")
 
         dataset_id = int(cursor.lastrowid or 0)
         if dataset_type == "well_log" and dataset_id > 0:
@@ -15548,7 +15542,7 @@ class OverviewPage(QWidget):
         super().__init__(parent)
         layout = QVBoxLayout(self)
 
-        self.title_label = QLabel("鏁版嵁姒傝")
+        self.title_label = QLabel("数据姒傝")
         self.title_label.setStyleSheet("font-size: 20px; font-weight: 600; color: #154360;")
         layout.addWidget(self.title_label)
 
@@ -15557,8 +15551,8 @@ class OverviewPage(QWidget):
 
         self.count_plot = pg.PlotWidget()
         self.count_plot.showGrid(x=True, y=True, alpha=0.2)
-        self.count_plot.setLabel("left", "鏁伴噺")
-        self.count_plot.setLabel("bottom", "鏁版嵁绫诲埆")
+        self.count_plot.setLabel("left", "数量")
+        self.count_plot.setLabel("bottom", "数据类别")
         splitter.addWidget(self.count_plot)
 
         self.summary_text = QTextEdit()
@@ -15657,23 +15651,23 @@ class SeismicSectionWindow(QWidget):
 
         self.section_title = "Inline" if self.axis == "inline" else "Crossline"
         self.bottom_axis_label = "Crossline" if self.axis == "inline" else "Inline"
-        self.setWindowTitle(f"{self.section_title}鍓栭潰 - {self.dataset_payload.get('name', '-')}")
+        self.setWindowTitle(f"{self.section_title}剖面 - {self.dataset_payload.get('name', '-')}")
         self.resize(980, 680)
 
         layout = QVBoxLayout(self)
-        self.title_label = QLabel(f"{self.section_title} {self.section_no} 鍦伴渿鍓栭潰")
+        self.title_label = QLabel(f"{self.section_title} {self.section_no} 地震剖面")
         self.title_label.setStyleSheet("font-size: 18px; font-weight: 600; color: #154360;")
         layout.addWidget(self.title_label)
 
-        self.status_label = QLabel("绛夊緟鍔犺浇鍓栭潰...")
+        self.status_label = QLabel("等待加载剖面...")
         layout.addWidget(self.status_label)
 
-        self.cursor_label = QLabel("鍗佸瓧鍏夋爣锛氱瓑寰呭墫闈㈠姞杞?)
+        self.cursor_label = QLabel("十字光标：等待剖面加载")
         self.cursor_label.setStyleSheet("color: #5d6d7e;")
         layout.addWidget(self.cursor_label)
 
         button_row = QHBoxLayout()
-        self.color_manage_button = QPushButton("棰滆壊绠＄悊")
+        self.color_manage_button = QPushButton("颜色管理")
         self.color_manage_button.clicked.connect(self._open_color_dialog)
         button_row.addWidget(self.color_manage_button)
         button_row.addStretch()
@@ -15733,7 +15727,7 @@ class SeismicSectionWindow(QWidget):
 
     def _update_progress(self, value: int, message: str) -> None:
         self.progress_bar.setValue(int(max(0, min(100, value))))
-        self.status_label.setText(message or "姝ｅ湪鍔犺浇鍓栭潰...")
+        self.status_label.setText(message or "正在加载剖面...")
 
     def _ensure_image_item(self) -> pg.ImageItem:
         if self._image_item is None:
@@ -15932,10 +15926,10 @@ class SeismicSectionWindow(QWidget):
         self._schedule_section_view_refresh(delay_ms=30, reset_view=not had_existing_section)
 
         result_section_no = result["inline_no"] if self.axis == "inline" else result["crossline_no"]
-        self.title_label.setText(f"{self.section_title} {result_section_no} 鍦伴渿鍓栭潰 - {self.dataset_payload.get('name', '-')}")
+        self.title_label.setText(f"{self.section_title} {result_section_no} 地震剖面 - {self.dataset_payload.get('name', '-')}")
         trace_count = int(section.shape[0]) if section.ndim == 2 else 0
         sample_count = int(section.shape[1]) if section.ndim == 2 else 0
-        self.status_label.setText(f"棰勮宸插姞杞斤細{trace_count} 閬擄紝閲囨牱鐐规暟 {sample_count}锛屾鍦ㄧ粏鍖?..")
+        self.status_label.setText(f"预览已加载：{trace_count} 道，采样点数 {sample_count}，正在细化...")
         self.progress_bar.setValue(max(int(self.progress_bar.value()), 55))
         self._schedule_visible_horizon_refresh()
 
@@ -15970,13 +15964,13 @@ class SeismicSectionWindow(QWidget):
         self._schedule_section_view_refresh(delay_ms=60, reset_view=not had_existing_section)
 
         result_section_no = result["inline_no"] if self.axis == "inline" else result["crossline_no"]
-        self.title_label.setText(f"{self.section_title} {result_section_no} 鍦伴渿鍓栭潰 - {self.dataset_payload.get('name', '-')}")
+        self.title_label.setText(f"{self.section_title} {result_section_no} 地震剖面 - {self.dataset_payload.get('name', '-')}")
         if display_section.shape != section.shape:
             self.status_label.setText(
-                f"宸插姞杞?{section.shape[0]} 閬擄紝閲囨牱鐐规暟 {section.shape[1] if section.ndim == 2 else 0}锛屾樉绀哄凡鎶界█涓?{display_section.shape[0]} x {display_section.shape[1]}"
+                f"已加载 {section.shape[0]} 道，采样点数 {section.shape[1] if section.ndim == 2 else 0}，显示已抽稀为 {display_section.shape[0]} x {display_section.shape[1]}"
             )
         else:
-            self.status_label.setText(f"宸插姞杞?{section.shape[0]} 閬擄紝閲囨牱鐐规暟 {section.shape[1] if section.ndim == 2 else 0}")
+            self.status_label.setText(f"已加载?{section.shape[0]} 閬擄紝閲囨牱点数 {section.shape[1] if section.ndim == 2 else 0}")
         self.progress_bar.setValue(100)
         self._loaded_status_text = self.status_label.text()
         self._refresh_nearby_wells()
@@ -16000,16 +15994,16 @@ class SeismicSectionWindow(QWidget):
     def _on_failed(self, message: str) -> None:
         if self._section_loaded and self._section_values.size > 0:
             self._schedule_visible_horizon_refresh()
-            self.status_label.setText("绮剧粏鍓栭潰鍔犺浇澶辫触锛屽凡淇濈暀棰勮缁撴灉")
-            QMessageBox.warning(self, "鍓栭潰缁嗗寲澶辫触", f"绮剧粏缁撴灉鍔犺浇澶辫触锛屽綋鍓嶄繚鐣欓瑙堢粨鏋滐細\n{message}")
+            self.status_label.setText("精细剖面加载失败，已保留预览结果")
+            QMessageBox.warning(self, "剖面细化失败", f"精细结果加载失败，当前保留预览结果：\n{message}")
             return
         self._loaded_status_text = ""
         self._clear_nearby_well_items()
         self._clear_trajectory_overlay_items()
         self._clear_horizon_overlay_items()
-        self.status_label.setText("鍓栭潰鍔犺浇澶辫触")
+        self.status_label.setText("剖面加载失败")
         self.progress_bar.setValue(0)
-        QMessageBox.critical(self, "鍓栭潰鍔犺浇澶辫触", f"鏃犳硶璇诲彇 {self.section_title} {self.section_no} 鍓栭潰锛歕n{message}")
+        QMessageBox.critical(self, "剖面加载失败", f"无法读取 {self.section_title} {self.section_no} 剖面锛歕n{message}")
 
     def _cleanup_worker(self) -> None:
         self._worker_thread = None
@@ -16623,15 +16617,15 @@ class SeismicSectionWindow(QWidget):
 
     def _update_cursor_label(self) -> None:
         if self._current_horizontal_value is None or self._current_time_value is None:
-            self.cursor_label.setText("鍗佸瓧鍏夋爣锛氱瓑寰呭墫闈㈠姞杞?)
+            self.cursor_label.setText("十字光标：等待剖面加载")
             return
         if self.axis == "inline":
             self.cursor_label.setText(
-                f"鍗佸瓧鍏夋爣鑱斿姩锛欼nline={self.section_no}  Crossline={int(round(self._current_horizontal_value))}  Time={self._current_time_value:.1f} ms"
+                f"十字光标联动：Inline={self.section_no}  Crossline={int(round(self._current_horizontal_value))}  Time={self._current_time_value:.1f} ms"
             )
         else:
             self.cursor_label.setText(
-                f"鍗佸瓧鍏夋爣鑱斿姩锛欼nline={int(round(self._current_horizontal_value))}  Crossline={self.section_no}  Time={self._current_time_value:.1f} ms"
+                f"十字光标联动：Inline={int(round(self._current_horizontal_value))}  Crossline={self.section_no}  Time={self._current_time_value:.1f} ms"
             )
 
     def _update_section_crosshair(
@@ -16721,12 +16715,12 @@ class SeismicSectionWindow(QWidget):
 
     def _open_color_dialog(self) -> None:
         if self._image_item is None or self._display_section.size == 0:
-            QMessageBox.information(self, "鎻愮ず", "璇峰厛瀹屾垚鍓栭潰鍔犺浇锛屽啀杩涜棰滆壊绠＄悊銆?)
+            QMessageBox.information(self, "提示", "请先完成剖面加载，再进行颜色管理。")
             return
         dialog = SectionColorDialog(
             self._display_section,
             self._color_settings or _default_section_color_settings(self._display_section),
-            f"鑹叉绠＄悊锛坽self.section_title}鍓栭潰锛?,
+            f"色标管理（{self.section_title}剖面）",
             self,
         )
         dialog.settingsApplied.connect(self._apply_color_settings_and_emit)
@@ -16734,7 +16728,7 @@ class SeismicSectionWindow(QWidget):
 
     def closeEvent(self, event) -> None:
         if self._worker_thread is not None:
-            QMessageBox.information(self, "鎻愮ず", "鍓栭潰姝ｅ湪鍔犺浇锛岃绛夊緟鍔犺浇瀹屾垚鍚庡啀鍏抽棴绐楀彛銆?)
+            QMessageBox.information(self, "提示", "剖面正在加载，请等待加载完成后再关闭窗口。")
             event.ignore()
             return
         self._view_refresh_timer.stop()
@@ -16807,7 +16801,7 @@ class ArbitraryLineSectionWindow(QWidget):
         self._loaded_result_task_token = 0
         self._close_after_worker_cancel = False
 
-        self.setWindowTitle(f"浠绘剰绾垮墫闈?- {self.dataset_payload.get('name', '-')}")
+        self.setWindowTitle(f"任意线剖面 - {self.dataset_payload.get('name', '-')}")
         self.resize(1020, 700)
         self._loaded_status_text = ""
         self.visible_wells: list[dict] = []
@@ -16834,23 +16828,23 @@ class ArbitraryLineSectionWindow(QWidget):
         self._visible_horizon_refresh_timer.timeout.connect(self._apply_visible_horizon_refresh)
 
         layout = QVBoxLayout(self)
-        self.title_label = QLabel("浠绘剰绾垮湴闇囧墫闈?)
+        self.title_label = QLabel("任意线地震剖面")
         self.title_label.setStyleSheet("font-size: 18px; font-weight: 600; color: #154360;")
         layout.addWidget(self.title_label)
 
-        self.path_label = QLabel("鎷惧彇鎶樼嚎鐐规暟锛?")
+        self.path_label = QLabel("拾取折线点数：-")
         self.path_label.setStyleSheet("color: #5d6d7e;")
         layout.addWidget(self.path_label)
 
-        self.status_label = QLabel("绛夊緟鍔犺浇浠绘剰绾垮墫闈?..")
+        self.status_label = QLabel("等待加载任意线剖面...")
         layout.addWidget(self.status_label)
 
-        self.cursor_label = QLabel("鍗佸瓧鍏夋爣锛氱瓑寰呭墫闈㈠姞杞?)
+        self.cursor_label = QLabel("十字光标：等待剖面加载")
         self.cursor_label.setStyleSheet("color: #5d6d7e;")
         layout.addWidget(self.cursor_label)
 
         button_row = QHBoxLayout()
-        self.color_manage_button = QPushButton("棰滆壊绠＄悊")
+        self.color_manage_button = QPushButton("颜色管理")
         self.color_manage_button.clicked.connect(self._open_color_dialog)
         button_row.addWidget(self.color_manage_button)
         button_row.addStretch()
@@ -16907,7 +16901,7 @@ class ArbitraryLineSectionWindow(QWidget):
 
     def _update_progress(self, value: int, message: str) -> None:
         self.progress_bar.setValue(int(max(0, min(100, value))))
-        self.status_label.setText(message or "姝ｅ湪鍔犺浇浠绘剰绾垮墫闈?..")
+        self.status_label.setText(message or "正在加载任意线剖面...")
 
     def _snap_to_sorted_values(self, values: np.ndarray, target: float) -> float:
         if values.size == 0:
@@ -16916,13 +16910,13 @@ class ArbitraryLineSectionWindow(QWidget):
 
     def _update_cursor_label(self) -> None:
         if self._current_trace_position is None or self._current_time_value is None or self._trace_positions.size == 0:
-            self.cursor_label.setText("鍗佸瓧鍏夋爣锛氱瓑寰呭墫闈㈠姞杞?)
+            self.cursor_label.setText("十字光标：等待剖面加载")
             return
         trace_index = _nearest_sorted_index(self._trace_positions, self._current_trace_position)
         inline_no = int(round(float(self._inline_path[trace_index])))
         crossline_no = int(round(float(self._crossline_path[trace_index])))
         self.cursor_label.setText(
-            f"鍗佸瓧鍏夋爣鑱斿姩锛歍race={trace_index + 1}  Inline={inline_no}  Crossline={crossline_no}  Time={self._current_time_value:.1f} ms"
+            f"十字光标联动：Trace={trace_index + 1}  Inline={inline_no}  Crossline={crossline_no}  Time={self._current_time_value:.1f} ms"
         )
 
     def _update_section_crosshair(self, trace_position: float, time_value: float | None, emit_signal: bool) -> None:
@@ -17178,10 +17172,10 @@ class ArbitraryLineSectionWindow(QWidget):
         )
         self._schedule_section_view_refresh(delay_ms=30, reset_view=not had_existing_section)
 
-        self.title_label.setText(f"浠绘剰绾垮湴闇囧墫闈?- {self.dataset_payload.get('name', '-')}")
-        self.path_label.setText(f"鎷惧彇鎶樼嚎鐐规暟锛歿len(result.get('path_points', []))}锛岄瑙堥亾鏁帮細{section.shape[0]}")
+        self.title_label.setText(f"任意线地震剖面 - {self.dataset_payload.get('name', '-')}")
+        self.path_label.setText(f"拾取折线点数：{len(result.get('path_points', []))}，预览道数：{section.shape[0]}")
         self.status_label.setText(
-            f"棰勮宸插姞杞斤細{section.shape[0]} 閬擄紝閲囨牱鐐规暟 {section.shape[1] if section.ndim == 2 else 0}锛屾鍦ㄧ粏鍖?.."
+            f"预览已加载：{section.shape[0]} 道，采样点数 {section.shape[1] if section.ndim == 2 else 0}，正在细化..."
         )
         self.progress_bar.setValue(max(int(self.progress_bar.value()), 55))
         self._schedule_visible_horizon_refresh()
@@ -17265,14 +17259,14 @@ class ArbitraryLineSectionWindow(QWidget):
         self._section_loaded = True
         self._section_index_dir = str(result.get("index_dir") or "")
 
-        self.title_label.setText(f"浠绘剰绾垮湴闇囧墫闈?- {self.dataset_payload.get('name', '-')}")
-        self.path_label.setText(f"鎷惧彇鎶樼嚎鐐规暟锛歿len(result.get('path_points', []))}锛屾彁鍙栧湴闇囬亾鏁帮細{section.shape[0]}")
+        self.title_label.setText(f"任意线地震剖面 - {self.dataset_payload.get('name', '-')}")
+        self.path_label.setText(f"拾取折线点数：{len(result.get('path_points', []))}，提取地震道数：{section.shape[0]}")
         if display_section.shape != section.shape:
             self.status_label.setText(
-                f"宸插姞杞?{section.shape[0]} 閬擄紝閲囨牱鐐规暟 {section.shape[1] if section.ndim == 2 else 0}锛屾樉绀哄凡鎶界█涓?{display_section.shape[0]} x {display_section.shape[1]}"
+                f"已加载 {section.shape[0]} 道，采样点数 {section.shape[1] if section.ndim == 2 else 0}，显示已抽稀为 {display_section.shape[0]} x {display_section.shape[1]}"
             )
         else:
-            self.status_label.setText(f"宸插姞杞?{section.shape[0]} 閬擄紝閲囨牱鐐规暟 {section.shape[1] if section.ndim == 2 else 0}")
+            self.status_label.setText(f"已加载?{section.shape[0]} 閬擄紝閲囨牱点数 {section.shape[1] if section.ndim == 2 else 0}")
         self.progress_bar.setValue(100)
         self._loaded_status_text = self.status_label.text()
         self._refresh_nearby_wells()
@@ -17293,16 +17287,16 @@ class ArbitraryLineSectionWindow(QWidget):
     def _on_failed(self, message: str) -> None:
         if self._section_loaded and self._section_values.size > 0:
             self._schedule_visible_horizon_refresh()
-            self.status_label.setText("浠绘剰绾跨簿缁嗗墫闈㈠姞杞藉け璐ワ紝宸蹭繚鐣欓瑙堢粨鏋?)
-            QMessageBox.warning(self, "浠绘剰绾垮墫闈㈢粏鍖栧け璐?, f"绮剧粏缁撴灉鍔犺浇澶辫触锛屽綋鍓嶄繚鐣欓瑙堢粨鏋滐細\n{message}")
+            self.status_label.setText("任意线精细剖面加载失败，已保留预览结果")
+            QMessageBox.warning(self, "任意线剖面细化失败", f"精细结果加载失败，当前保留预览结果：\n{message}")
             return
         self._loaded_status_text = ""
         self._clear_nearby_well_items()
         self._clear_trajectory_overlay_items()
         self._clear_horizon_overlay_items()
-        self.status_label.setText("浠绘剰绾垮墫闈㈠姞杞藉け璐?)
+        self.status_label.setText("任意线剖面加载失败")
         self.progress_bar.setValue(0)
-        QMessageBox.critical(self, "浠绘剰绾垮墫闈㈠姞杞藉け璐?, f"鏃犳硶璇诲彇浠绘剰绾垮墫闈細\n{message}")
+        QMessageBox.critical(self, "任意线剖面加载失败", f"无法读取任意线剖面：\n{message}")
 
     def _request_loading_cancel(self) -> None:
         if self._worker is not None and hasattr(self._worker, "request_cancel"):
@@ -18012,12 +18006,12 @@ class ArbitraryLineSectionWindow(QWidget):
 
     def _open_color_dialog(self) -> None:
         if self._image_item is None or self._display_section.size == 0:
-            QMessageBox.information(self, "鎻愮ず", "璇峰厛瀹屾垚浠绘剰绾垮墫闈㈠姞杞斤紝鍐嶈繘琛岄鑹茬鐞嗐€?)
+            QMessageBox.information(self, "提示", "请先完成任意线剖面加载，再进行颜色管理。")
             return
         dialog = SectionColorDialog(
             self._display_section,
             self._color_settings or _default_section_color_settings(self._display_section),
-            "鑹叉绠＄悊锛堜换鎰忕嚎鍓栭潰锛?,
+            "色标管理（任意线剖面）",
             self,
         )
         dialog.settingsApplied.connect(self._apply_color_settings_and_emit)
@@ -18092,21 +18086,21 @@ class SeismicPreviewPage(QWidget):
 
         layout = QVBoxLayout(self)
 
-        self.title_label = QLabel("鍦伴渿娴嬬綉")
+        self.title_label = QLabel("地震测网")
         self.title_label.setStyleSheet("font-size: 18px; font-weight: 600; color: #154360;")
         layout.addWidget(self.title_label)
 
         tool_row = QHBoxLayout()
-        self.inline_pick_button = QPushButton("Inline鍓栭潰宸ュ叿")
+        self.inline_pick_button = QPushButton("Inline剖面工具")
         self.inline_pick_button.setCheckable(True)
         self.inline_pick_button.toggled.connect(self._toggle_inline_pick)
-        self.crossline_pick_button = QPushButton("Crossline鍓栭潰宸ュ叿")
+        self.crossline_pick_button = QPushButton("Crossline剖面工具")
         self.crossline_pick_button.setCheckable(True)
         self.crossline_pick_button.toggled.connect(self._toggle_crossline_pick)
-        self.arbitrary_pick_button = QPushButton("浠绘剰绾垮墫闈㈠伐鍏?)
+        self.arbitrary_pick_button = QPushButton("任意线剖面工具")
         self.arbitrary_pick_button.setCheckable(True)
         self.arbitrary_pick_button.toggled.connect(self._toggle_arbitrary_pick)
-        self.inline_hint_label = QLabel("鍚敤鍓栭潰宸ュ叿鍚庣Щ鍔ㄩ紶鏍囨樉绀哄弬鑰冪嚎锛屽崟鍑绘祴缃戞埅鍙栧搴斿墫闈€?)
+        self.inline_hint_label = QLabel("启用剖面工具后移动鼠标显示参考线，单击测网截取对应剖面。")
         self.inline_hint_label.setStyleSheet("color: #5d6d7e;")
         tool_row.addWidget(self.inline_pick_button)
         tool_row.addWidget(self.crossline_pick_button)
@@ -18114,7 +18108,7 @@ class SeismicPreviewPage(QWidget):
         tool_row.addWidget(self.inline_hint_label, 1)
         layout.addLayout(tool_row)
 
-        self.slice_overlay_hint_label = QLabel("褰撳墠鏈彔鍔犲湴闇囧垏鐗?)
+        self.slice_overlay_hint_label = QLabel("当前未叠加地震切片")
         self.slice_overlay_hint_label.setStyleSheet("color: #5d6d7e;")
         self.slice_overlay_hint_label.setWordWrap(True)
         layout.addWidget(self.slice_overlay_hint_label)
@@ -18384,9 +18378,9 @@ class SeismicPreviewPage(QWidget):
         effective_previews = self._effective_slice_previews()
         if not effective_previews:
             if self.visible_slice_previews:
-                self.slice_overlay_hint_label.setText("宸插嬀閫夊垏鐗囷紝浣嗗綋鍓嶅湴闇囨祴缃戞病鏈夊彲鍙犲姞鐨勫尮閰嶅垏鐗?)
+                self.slice_overlay_hint_label.setText("已勾选切片，但当前地震测网没有可叠加的匹配切片")
             else:
-                self.slice_overlay_hint_label.setText("褰撳墠鏈彔鍔犲湴闇囧垏鐗?)
+                self.slice_overlay_hint_label.setText("当前未叠加地震切片")
             return
 
         summary_parts: list[str] = []
@@ -18398,9 +18392,9 @@ class SeismicPreviewPage(QWidget):
             opacity_value = int(display_settings.get("opacity", 255))
             opacity_percent = int(round(max(0, min(255, opacity_value)) * 100 / 255))
             summary_parts.append(f"{preview_payload.get('dataset_name', '-')} ({opacity_percent}%)")
-        hint_text = "鍙犲姞鍒囩墖: " + " / ".join(summary_parts)
+        hint_text = "叠加切片: " + " / ".join(summary_parts)
         if len(effective_previews) > 4:
-            hint_text += f" 绛?{len(effective_previews)} 寮?
+            hint_text += f" 共 {len(effective_previews)} 张切片"
         self.slice_overlay_hint_label.setText(hint_text)
 
     def _rerender_survey_frame(self) -> None:
@@ -18519,13 +18513,13 @@ class SeismicPreviewPage(QWidget):
         offset_ms = float(_safe_float(preview_payload.get("offset_ms")) or 0.0)
         fixed_time_ms = _safe_float(preview_payload.get("time_min_ms"))
         fixed_time_max_ms = _safe_float(preview_payload.get("time_max_ms"))
-        summary_text = f"鍒囩墖: {preview_payload.get('dataset_name', '-')}"
+        summary_text = f"切片: {preview_payload.get('dataset_name', '-')}"
         if horizon_name:
-            summary_text += f"\n灞備綅: {horizon_name}"
+            summary_text += f"\n层位: {horizon_name}"
         elif fixed_time_ms is not None and fixed_time_max_ms is not None and abs(float(fixed_time_max_ms) - float(fixed_time_ms)) <= 1.0e-6:
-            summary_text += f"\n鏃堕棿: {_format_ms_text(float(fixed_time_ms))} ms"
+            summary_text += f"\n时间: {_format_ms_text(float(fixed_time_ms))} ms"
         if abs(offset_ms) > 1e-6:
-            summary_text += f"  鍋忕Щ: {_format_ms_text(offset_ms, include_sign=True)} ms"
+            summary_text += f"  偏移: {_format_ms_text(offset_ms, include_sign=True)} ms"
         summary_item = pg.TextItem(text=summary_text, color="#1f2d3d", anchor=(0, 0))
         summary_item.setFont(QFont("Microsoft YaHei", 9))
         summary_item.setPos(float(inline_values[0]), float(crossline_values[0]))
@@ -18682,7 +18676,7 @@ class SeismicPreviewPage(QWidget):
         self._slice_preview_payload = None
         self._survey_overview_payload = _load_seismic_overview_from_dataset_payload(self.current_dataset)
         self._reset_plan_view_state()
-        self.title_label.setText(f"鍦伴渿娴嬬綉: {dataset['name']}")
+        self.title_label.setText(f"地震测网: {dataset['name']}")
         inline_min = int(dataset["inline_min"])
         inline_max = int(dataset["inline_max"])
         crossline_min = int(dataset["crossline_min"])
@@ -18694,15 +18688,15 @@ class SeismicPreviewPage(QWidget):
     def render_slice_preview(self, preview_payload: dict) -> None:
         source_dataset = preview_payload.get("source_seismic_dataset")
         if not isinstance(source_dataset, dict) or not source_dataset:
-            QMessageBox.warning(self, "鎻愮ず", "褰撳墠鍦伴渿鍒囩墖缂哄皯瀵瑰簲鍦伴渿浣撲俊鎭紝鏃犳硶鏄剧ず銆?)
+            QMessageBox.warning(self, "提示", "当前地震切片缺少对应地震体信息，无法显示。")
             return
         self.current_dataset = dict(source_dataset)
         self._slice_preview_payload = dict(preview_payload)
         self._survey_overview_payload = _load_seismic_overview_from_dataset_payload(self.current_dataset)
         self._reset_plan_view_state()
         self.title_label.setText(
-            f"鍦伴渿娴嬬綉: {source_dataset.get('name', '-')}"
-            f" / 鍦伴渿鍒囩墖: {preview_payload.get('dataset_name', '-')}"
+            f"地震测网: {source_dataset.get('name', '-')}"
+            f" / 地震切片: {preview_payload.get('dataset_name', '-')}"
         )
         inline_min = int(_safe_int(source_dataset.get("inline_min"), 0) or 0)
         inline_max = int(_safe_int(source_dataset.get("inline_max"), 0) or 0)
@@ -19103,25 +19097,25 @@ class SeismicPreviewPage(QWidget):
 
     def _update_pick_hint(self) -> None:
         if self.pick_mode == "inline":
-            action_text = "鍗曞嚮鎴彇褰撳墠 Inline 鍓栭潰"
+            action_text = "鍗曞嚮鎴彇当前 Inline 剖面"
         elif self.pick_mode == "crossline":
-            action_text = "鍗曞嚮鎴彇褰撳墠 Crossline 鍓栭潰"
+            action_text = "鍗曞嚮鎴彇当前 Crossline 剖面"
         elif self.pick_mode == "arbitrary":
-            action_text = "宸﹂敭椤哄簭鎷惧彇浠绘剰鐐癸紝鍙抽敭缁撴潫骞舵彁鍙栦换鎰忕嚎鍓栭潰"
+            action_text = "左键顺序拾取任意点，右键结束并提取任意线剖面"
         else:
-            action_text = "鍚敤鍓栭潰宸ュ叿鍚庢樉绀哄崄瀛楀噯鏄?
+            action_text = "启用剖面工具后显示十字准星"
 
         if self.current_dataset is None or self.pick_mode is None:
             self.inline_hint_label.setText(action_text)
             return
 
         if self.pick_mode == "arbitrary":
-            self.inline_hint_label.setText(f"浠绘剰绾挎嬀鍙栫偣鏁帮細{len(self.arbitrary_path_points)}  {action_text}")
+            self.inline_hint_label.setText(f"任意线拾取点数：{len(self.arbitrary_path_points)}  {action_text}")
             return
 
         inline_no, crossline_no = self.current_crosshair
         self.inline_hint_label.setText(
-            f"鍗佸瓧鍑嗘槦鑱斿姩鏄剧ず  Inline={inline_no}  Crossline={crossline_no}  {action_text}"
+            f"十字准星联动显示  Inline={inline_no}  Crossline={crossline_no}  {action_text}"
         )
 
     def _refresh_arbitrary_path_item(self) -> None:
@@ -19149,7 +19143,7 @@ class SeismicPreviewPage(QWidget):
         if self.current_dataset is None:
             return
         if len(self.arbitrary_path_points) < 2:
-            QMessageBox.information(self, "鎻愮ず", "浠绘剰绾胯嚦灏戦渶瑕佷袱涓偣銆?)
+            QMessageBox.information(self, "提示", "任意线至少需要两个点。")
             return
         self.arbitrary_path_finalized = True
         self._refresh_arbitrary_path_item()
@@ -19276,11 +19270,11 @@ class SeismicSlicePreviewPage(QWidget):
         self._viewport_task_token = 0
         layout = QVBoxLayout(self)
 
-        self.title_label = QLabel("鍦伴渿鍒囩墖鍥惧舰鏄剧ず")
+        self.title_label = QLabel("地震切片图形显示")
         self.title_label.setStyleSheet("font-size: 18px; font-weight: 600; color: #154360;")
         layout.addWidget(self.title_label)
 
-        self.summary_label = QLabel("绛夊緟鍦伴渿鍒囩墖鍔犺浇")
+        self.summary_label = QLabel("等待地震切片加载")
         self.summary_label.setStyleSheet("color: #5d6d7e;")
         self.summary_label.setWordWrap(True)
         layout.addWidget(self.summary_label)
@@ -19447,7 +19441,7 @@ class SeismicSlicePreviewPage(QWidget):
         self._view_refresh_timer.stop()
         self._cancel_viewport_worker()
         self._viewport_task_token += 1
-        self.title_label.setText(f"鍦伴渿鍒囩墖鍥惧舰鏄剧ず: {preview_payload.get('dataset_name', '')}")
+        self.title_label.setText(f"地震切片图形显示: {preview_payload.get('dataset_name', '')}")
         values = np.asarray(preview_payload.get("values", []), dtype=np.float32)
         inline_values = np.asarray(preview_payload.get("inline_values", []), dtype=np.float64)
         crossline_values = np.asarray(preview_payload.get("crossline_values", []), dtype=np.float64)
@@ -19461,7 +19455,7 @@ class SeismicSlicePreviewPage(QWidget):
             self._inline_values = np.asarray([], dtype=np.float64)
             self._crossline_values = np.asarray([], dtype=np.float64)
             self._value_levels = None
-            self.summary_label.setText("褰撳墠鍦伴渿鍒囩墖涓虹┖銆?)
+            self.summary_label.setText("当前地震切片为空。")
             self._clear_grid_display()
             return
 
@@ -19471,7 +19465,7 @@ class SeismicSlicePreviewPage(QWidget):
             self._inline_values = np.asarray([], dtype=np.float64)
             self._crossline_values = np.asarray([], dtype=np.float64)
             self._value_levels = None
-            self.summary_label.setText("褰撳墠鍦伴渿鍒囩墖娌℃湁鏈夋晥鎸箙鍊笺€?)
+            self.summary_label.setText("当前地震切片没有有效振幅值。")
             self._clear_grid_display()
             return
 
@@ -19494,23 +19488,23 @@ class SeismicSlicePreviewPage(QWidget):
         fixed_time_max_ms = _safe_float(preview_payload.get("time_max_ms"))
         point_count = int(_safe_int(preview_payload.get("point_count"), 0) or 0)
         mode_summary = (
-            f"鍥哄畾鏃堕棿: {_format_ms_text(float(fixed_time_ms))} ms"
+            f"固定时间: {_format_ms_text(float(fixed_time_ms))} ms"
             if horizon_name == "-" and fixed_time_ms is not None and fixed_time_max_ms is not None and abs(float(fixed_time_max_ms) - float(fixed_time_ms)) <= 1.0e-6
-            else f"鍙傝€冨眰浣? {horizon_name}"
+            else f"参考层位: {horizon_name}"
         )
         offset_summary = (
-            f"鍋忕Щ: {offset_ms:.1f} ms"
+            f"偏移: {offset_ms:.1f} ms"
             if horizon_name != "-" or abs(offset_ms) > 1.0e-6
-            else "鍋忕Щ: -"
+            else "偏移: -"
         )
         self.summary_label.setText(
             "  ".join(
                 [
-                    f"鏉ユ簮鍦伴渿浣? {source_name}",
+                    f"来源地震体 {source_name}",
                     mode_summary,
                     offset_summary,
                     f"鏈夋晥鐐? {point_count}",
-                    f"鎸箙鑼冨洿: {value_min:.4g} ~ {value_max:.4g}",
+                    f"振幅范围: {value_min:.4g} ~ {value_max:.4g}",
                 ]
             )
         )
@@ -19529,7 +19523,7 @@ class WellLogPreviewPage(QWidget):
         super().__init__(parent)
         layout = QVBoxLayout(self)
 
-        self.title_label = QLabel("娴嬩簳鏁版嵁鍥惧舰鏄剧ず")
+        self.title_label = QLabel("测井数据图形显示")
         self.title_label.setStyleSheet("font-size: 18px; font-weight: 600; color: #154360;")
         layout.addWidget(self.title_label)
 
@@ -19544,7 +19538,7 @@ class WellLogPreviewPage(QWidget):
 
     def render_preview(self, preview_payload: dict) -> None:
         dataset_name = str(preview_payload.get("dataset_name") or "")
-        self.title_label.setText(f"娴嬩簳鏁版嵁鍥惧舰鏄剧ず: {dataset_name}")
+        self.title_label.setText(f"测井数据图形显示: {dataset_name}")
         self.plot_widget.clear()
         self.plot_widget.addLegend()
         curve_colors = ["#27ae60", "#2980b9", "#8e44ad", "#d35400", "#c0392b", "#16a085"]
@@ -20773,7 +20767,7 @@ class WellLogTrackWidget(QFrame):
         "solid": ("瀹炵嚎", Qt.PenStyle.SolidLine, "solid"),
         "dash": ("铏氱嚎", Qt.PenStyle.DashLine, "dashed"),
         "dot": ("鐐圭嚎", Qt.PenStyle.DotLine, "dotted"),
-        "dashdot": ("鐐瑰垝绾?, Qt.PenStyle.DashDotLine, "dashed"),
+        "dashdot": ("点划线", Qt.PenStyle.DashDotLine, "dashdot"),
     }
 
     def __init__(self, track_id: int, parent: QWidget | None = None):
@@ -21099,7 +21093,7 @@ class WellLogTrackWidget(QFrame):
     def _open_curve_settings_dialog(self, curve_key: tuple[int | None, str]) -> None:
         curve_widgets = self._curve_control_widgets.get(curve_key) or {}
         curve_payload = self._curve_payload_by_key(curve_key) or {}
-        curve_name = str(curve_widgets.get("curve_name") or curve_payload.get("curve_name") or curve_key[1] or "鏇茬嚎")
+        curve_name = str(curve_widgets.get("curve_name") or curve_payload.get("curve_name") or curve_key[1] or "曲线")
         curve_unit = str(curve_widgets.get("curve_unit") or curve_payload.get("curve_unit") or "").strip()
         default_color = str(curve_widgets.get("default_color") or self._CURVE_COLORS[0])
 
@@ -21151,7 +21145,7 @@ class WellLogTrackWidget(QFrame):
             )
 
         def choose_curve_color() -> None:
-            selected_color = QColorDialog.getColor(QColor(color_state["value"]), dialog, "閫夋嫨鏇茬嚎棰滆壊")
+            selected_color = QColorDialog.getColor(QColor(color_state["value"]), dialog, "选择曲线颜色")
             if selected_color.isValid():
                 color_state["value"] = selected_color.name(QColor.NameFormat.HexRgb)
                 sync_color_button()
@@ -21183,7 +21177,7 @@ class WellLogTrackWidget(QFrame):
         )
         auto_bounds_label.setStyleSheet("color: #475569;")
 
-        use_auto_button = QPushButton("甯﹀叆鑷姩鑼冨洿")
+        use_auto_button = QPushButton("甯﹀叆鑷姩范围")
 
         def load_auto_bounds() -> None:
             min_spin.setValue(float(auto_bounds[0]))
@@ -21191,31 +21185,31 @@ class WellLogTrackWidget(QFrame):
 
         use_auto_button.clicked.connect(load_auto_bounds)
 
-        form_layout.addWidget(QLabel("棰滆壊"), 0, 0)
+        form_layout.addWidget(QLabel("颜色"), 0, 0)
         form_layout.addWidget(color_button, 0, 1)
-        form_layout.addWidget(QLabel("绾垮瀷"), 1, 0)
+        form_layout.addWidget(QLabel("线型"), 1, 0)
         form_layout.addWidget(style_combo, 1, 1)
-        form_layout.addWidget(QLabel("鑷姩鍧愭爣"), 2, 0)
+        form_layout.addWidget(QLabel("自动坐标"), 2, 0)
         auto_row = QHBoxLayout()
         auto_row.setContentsMargins(0, 0, 0, 0)
         auto_row.setSpacing(8)
         auto_row.addWidget(auto_bounds_label, 1)
         auto_row.addWidget(use_auto_button)
         form_layout.addLayout(auto_row, 2, 1)
-        form_layout.addWidget(QLabel("鍧愭爣涓嬮檺"), 3, 0)
+        form_layout.addWidget(QLabel("坐标下限"), 3, 0)
         form_layout.addWidget(min_spin, 3, 1)
-        form_layout.addWidget(QLabel("鍧愭爣涓婇檺"), 4, 0)
+        form_layout.addWidget(QLabel("坐标上限"), 4, 0)
         form_layout.addWidget(max_spin, 4, 1)
 
-        hint_label = QLabel("鍙抽敭鑿滃崟涓殑鈥滄仮澶嶈嚜鍔ㄥ潗鏍団€濆彲鐩存帴鍥炲埌鑷姩鑼冨洿銆?)
+        hint_label = QLabel("右键菜单中的“恢复自动坐标”可直接回到自动范围。")
         hint_label.setWordWrap(True)
         hint_label.setStyleSheet("color: #64748b;")
         layout.addWidget(hint_label)
 
         button_row = QHBoxLayout()
         button_row.addStretch()
-        cancel_button = QPushButton("鍙栨秷")
-        ok_button = QPushButton("纭畾")
+        cancel_button = QPushButton("取消")
+        ok_button = QPushButton("确定")
         button_row.addWidget(cancel_button)
         button_row.addWidget(ok_button)
         layout.addLayout(button_row)
@@ -21226,7 +21220,7 @@ class WellLogTrackWidget(QFrame):
             min_value = float(min_spin.value())
             max_value = float(max_spin.value())
             if max_value <= min_value:
-                QMessageBox.warning(dialog, "鍧愭爣鑼冨洿鏃犳晥", "鍧愭爣涓婇檺蹇呴』澶т簬鍧愭爣涓嬮檺銆?)
+                QMessageBox.warning(dialog, "坐标范围无效", "坐标上限必须大于坐标下限。")
                 return
             state["color"] = color_state["value"]
             state["line_style"] = str(style_combo.currentData() or "solid")
@@ -21249,10 +21243,10 @@ class WellLogTrackWidget(QFrame):
             return
         self.selected.emit(self.track_id)
         menu = QMenu(self)
-        settings_action = menu.addAction("鏇茬嚎璁剧疆...")
-        reset_axis_action = menu.addAction("鎭㈠鑷姩鍧愭爣")
+        settings_action = menu.addAction("曲线设置...")
+        reset_axis_action = menu.addAction("恢复自动坐标")
         menu.addSeparator()
-        delete_action = menu.addAction("鍒犻櫎鏇茬嚎")
+        delete_action = menu.addAction("删除曲线")
         selected_action = menu.exec(global_pos)
         if selected_action is settings_action:
             self._open_curve_settings_dialog(curve_key)
@@ -21272,10 +21266,10 @@ class WellLogTrackWidget(QFrame):
     def _show_track_context_menu(self, global_pos: QPoint) -> None:
         self.selected.emit(self.track_id)
         menu = QMenu(self)
-        add_action = menu.addAction("鏂板娴嬩簳閬?)
-        delete_action = menu.addAction("鍒犻櫎娴嬩簳閬?)
+        add_action = menu.addAction("新增测井道")
+        delete_action = menu.addAction("删除测井道")
         menu.addSeparator()
-        clear_action = menu.addAction("娓呯┖鏌辩姸鍥?)
+        clear_action = menu.addAction("清空柱状图")
         selected_action = menu.exec(global_pos)
         if selected_action is add_action:
             self.addRequested.emit()
@@ -21302,7 +21296,7 @@ class WellLogTrackWidget(QFrame):
                 row_widget = QFrame()
                 row_widget.setObjectName("wellLogCurveControlRow")
                 row_widget.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-                row_widget.setToolTip("鍙抽敭璁剧疆棰滆壊銆佺嚎鍨嬨€佸潗鏍囦笂涓嬮檺")
+                row_widget.setToolTip("右键设置颜色、线型、坐标上下限")
                 row_widget.setStyleSheet(
                     "QFrame#wellLogCurveControlRow {"
                     "background: #ffffff;"
@@ -22120,16 +22114,16 @@ class WellLogStripPage(QWidget):
 
         layout = QVBoxLayout(self)
 
-        self.title_label = QLabel("娴嬩簳鏌辩姸鍥?)
+        self.title_label = QLabel("测井柱状图")
         self.title_label.setStyleSheet("font-size: 18px; font-weight: 600; color: #154360;")
         layout.addWidget(self.title_label)
 
-        self.summary_label = QLabel("鍙抽敭绌虹櫧鍖哄煙鍙柊澧炴祴浜曢亾锛屽啀鎶婂乏渚ц祫婧愭爲涓殑浜曟洸绾挎嫋鍒版祴浜曢亾涓€?)
+        self.summary_label = QLabel("右键空白区域可新增测井道，再把左侧资源树中的井曲线拖到测井道中。")
         self.summary_label.setWordWrap(True)
         self.summary_label.setStyleSheet("color: #5d6d7e;")
         layout.addWidget(self.summary_label)
 
-        self.cursor_label = QLabel("鍗佸瓧鍏夋爣锛氱Щ鍔ㄥ埌鏇茬嚎涓婅鍙栨繁搴﹀拰鍊?)
+        self.cursor_label = QLabel("十字光标：移动到曲线上读取深度和值")
         self.cursor_label.setStyleSheet("color: #5d6d7e;")
         layout.addWidget(self.cursor_label)
 
@@ -22283,12 +22277,12 @@ class WellLogStripPage(QWidget):
 
     def _show_strip_context_menu(self, global_pos: QPoint) -> None:
         menu = QMenu(self)
-        add_action = menu.addAction("鏂板娴嬩簳閬?)
+        add_action = menu.addAction("新增测井道")
         delete_action = None
         if self._selected_track_id is not None and self._track_by_id(self._selected_track_id) is not None:
-            delete_action = menu.addAction("鍒犻櫎褰撳墠娴嬩簳閬?)
+            delete_action = menu.addAction("删除当前测井道")
         menu.addSeparator()
-        clear_action = menu.addAction("娓呯┖鏌辩姸鍥?)
+        clear_action = menu.addAction("清空柱状图")
         selected_action = menu.exec(global_pos)
         if selected_action is add_action:
             self.add_track(select_created=True)
@@ -22300,7 +22294,7 @@ class WellLogStripPage(QWidget):
     def _reset_shared_curve_probe(self) -> None:
         self.shared_vertical_crosshair.setVisible(False)
         self.shared_horizontal_crosshair.setVisible(False)
-        self.cursor_label.setText("鍗佸瓧鍏夋爣锛氱Щ鍔ㄥ埌鏇茬嚎涓婅鍙栨繁搴﹀拰鍊?)
+        self.cursor_label.setText("十字光标：移动到曲线上读取深度和值")
 
     def _update_shared_curve_probe(self, probe: dict[str, object] | None) -> None:
         if not isinstance(probe, dict):
@@ -22310,7 +22304,7 @@ class WellLogStripPage(QWidget):
         depth_value = float(probe["depth"])
         value = float(probe["value"])
         track_id = int(probe["track_id"])
-        curve_name = str(probe.get("curve_name") or "鏇茬嚎")
+        curve_name = str(probe.get("curve_name") or "曲线")
         curve_unit = str(probe.get("curve_unit") or "").strip()
         unit_suffix = f" {curve_unit}" if curve_unit else ""
         self.shared_vertical_crosshair.setValue(plot_x)
@@ -22318,8 +22312,8 @@ class WellLogStripPage(QWidget):
         self.shared_vertical_crosshair.setVisible(True)
         self.shared_horizontal_crosshair.setVisible(True)
         self.cursor_label.setText(
-            f"鍗佸瓧鍏夋爣锛氭祴浜曢亾 {track_id}  {curve_name}  娣卞害={WellLogTrackWidget._depth_value_string(depth_value)} m  "
-            f"鏇茬嚎鍊?{WellLogTrackWidget._format_axis_value(value)}{unit_suffix}"
+            f"十字光标：测井道 {track_id}  {curve_name}  深度={WellLogTrackWidget._depth_value_string(depth_value)} m  "
+            f"曲线鍊?{WellLogTrackWidget._format_axis_value(value)}{unit_suffix}"
         )
 
     def _nearest_shared_curve_probe(self, scene_pos) -> dict[str, object] | None:
@@ -23146,17 +23140,17 @@ class WellLogStripPage(QWidget):
             total_curve_count = sum(track.curve_count() for track in non_empty_tracks)
             self._current_well_name = well_name
             self.summary_label.setText(
-                f"宸插姞杞芥祴浜曢亾: {len(non_empty_tracks)} / {len(self._tracks)}  "
-                f"鏇茬嚎鎬绘暟: {total_curve_count}銆?
-                "鍙皢鏇村鍚屼簳鏇茬嚎鎷栧叆鍚屼竴娴嬩簳閬撳彔鍔犳樉绀猴紝"
-                "涔熷彲鎷栧叆涓嶅悓娴嬩簳閬撳苟鍒楀姣旓紱"
-                "鍙抽敭娴嬩簳閬撳彲鍒犻櫎锛屽彸閿┖鐧藉尯鍩熷彲鏂板鎴栨竻绌恒€?
+                f"已加载测井道: {len(non_empty_tracks)} / {len(self._tracks)}  "
+                f"曲线总数: {total_curve_count}。"
+                "可将鏇村同井曲线鎷栧叆鍚屼竴测井閬撳彔鍔犳樉绀猴紝"
+                "涔熷彲鎷栧叆涓嶅悓测井閬撳苟并列对比；"
+                "右键测井道可删除，右键空白区域可新增或清空。"
             )
         else:
             self._current_well_name = ""
             self.summary_label.setText(
-                "鍙抽敭绌虹櫧鍖哄煙鍙柊澧炴祴浜曢亾锛?
-                "鍐嶆妸宸︿晶璧勬簮鏍戜腑鐨勪簳鏇茬嚎鎷栧埌娴嬩簳閬撲腑銆?
+                "右键空白区域可新增测井道，"
+                "再把左侧资源树中的井曲线拖到测井道中。"
             )
 
     def _select_track(self, track_id: object) -> None:
@@ -23392,7 +23386,7 @@ class SyntheticRecordStripPage(WellLogStripPage):
         self.title_label.hide()
         self.summary_label.hide()
         self.depth_track_widget.set_header_texts(title="Depth", unit="(m)", hint="Depth")
-        self.cursor_label.setText("鍗佸瓧鍏夋爣锛氱Щ鍔ㄥ埌杞ㄩ亾涓婅鍙栨繁搴︺€佹椂闂村拰鍊?)
+        self.cursor_label.setText("十字光标：移动到轨道上读取深度、时间和值")
         self.canvas_frame.setMinimumWidth(640)
         self.depth_scrollbar.setFixedWidth(0)
         self.depth_scrollbar.hide()
@@ -24160,7 +24154,7 @@ class SyntheticRecordStripPage(WellLogStripPage):
     def _request_time_depth_table_save(self) -> bool:
         relation_payload = self.build_time_depth_relation_payload()
         if not isinstance(relation_payload, dict):
-            QMessageBox.warning(self, "鎻愮ず", "褰撳墠娌℃湁鍙繚瀛樼殑鏃舵繁鍏崇郴鏁版嵁銆?)
+            QMessageBox.warning(self, "提示", "当前没有可保存的时深关系数据。")
             return False
         self.timeDepthTableSaveRequested.emit(relation_payload)
         return True
@@ -24176,12 +24170,12 @@ class SyntheticRecordStripPage(WellLogStripPage):
         delete_stretch_action = None
         delete_reference_action = None
         if stretch_line_id is not None:
-            delete_stretch_action = menu.addAction("鍒犻櫎浼哥缉绾?)
+            delete_stretch_action = menu.addAction("删除伸缩线")
             menu.addSeparator()
         elif allow_delete_reference and self._can_delete_reference_line():
-            delete_reference_action = menu.addAction("鍒犻櫎姘村钩鏍囧噯绾?)
+            delete_reference_action = menu.addAction("删除水平标准线")
             menu.addSeparator()
-        save_action = menu.addAction("淇濆瓨鏃舵繁鍏崇郴琛?)
+        save_action = menu.addAction("保存时深关系表")
         selected_action = menu.exec(global_pos)
         if selected_action is delete_stretch_action and stretch_line_id is not None:
             self._delete_stretch_line(int(stretch_line_id))
@@ -25356,7 +25350,7 @@ class SyntheticRecordStripPage(WellLogStripPage):
             return None
         return {
             "well_name": str(well_name or ""),
-            "curve_name": str(curve_name or "鏇茬嚎"),
+            "curve_name": str(curve_name or "曲线"),
             "curve_unit": str(curve_unit or ""),
             "curve_color": str(curve_color or "#0b7285"),
             "curve_line_style": "solid",
@@ -25388,7 +25382,7 @@ class SyntheticRecordStripPage(WellLogStripPage):
         amplitude_scale = max(amplitude_scale, 1.0)
         return {
             "well_name": str(well_name or ""),
-            "curve_name": str(curve_name or "鎽嗗姩閬?),
+            "curve_name": str(curve_name or "摆动道"),
             "curve_unit": "",
             "curve_color": str(curve_color or "#1f2937"),
             "curve_line_style": "solid",
@@ -25797,14 +25791,14 @@ class SyntheticRecordStripPage(WellLogStripPage):
             return None
         return cls._build_wiggle_gather_payload(
             well_name=well_name,
-            curve_name=f"浜曞悎鎴愯褰?({repeat_total}閬?",
+            curve_name=f"井合成记录({repeat_total}道)",
             depth_values=resolved_depth,
             trace_matrix=np.broadcast_to(
                 np.asarray(synthetic_trace[np.newaxis, :], dtype=np.float64),
                 (repeat_total, synthetic_trace.size),
             ),
             curve_color="#ef4444",
-            trace_labels=[f"鍚堟垚{index + 1}" for index in range(repeat_total)],
+            trace_labels=[f"合成{index + 1}" for index in range(repeat_total)],
             center_trace_index=int(repeat_total // 2),
             fill_positive=True,
             amplitude_gain=float(cls._SYNTHETIC_WIGGLE_AMPLITUDE_GAIN),
@@ -25835,7 +25829,7 @@ class SyntheticRecordStripPage(WellLogStripPage):
         self._ensure_fixed_tracks()
         for track in self._tracks:
             track.clear_curve()
-        self.cursor_label.setText("鍗佸瓧鍏夋爣锛氱Щ鍔ㄥ埌杞ㄩ亾涓婅鍙栨繁搴︺€佹椂闂村拰鍊?)
+        self.cursor_label.setText("十字光标：移动到轨道上读取深度、时间和值")
         self._refresh_track_layout()
         self._render_seismic_overlay()
         self._render_time_axis()
@@ -25850,17 +25844,17 @@ class SyntheticRecordStripPage(WellLogStripPage):
             total_curve_count = sum(track.curve_count() for track in non_empty_tracks)
             self._current_well_name = well_name
             self.summary_label.setText(
-                f"宸插姞杞芥祴浜曢亾: {len(non_empty_tracks)} / {len(self._tracks)}  "
-                f"鏇茬嚎鎬绘暟: {total_curve_count}銆?
-                "鍙皢鏇村鍚屼簳鏇茬嚎鎷栧叆鍚屼竴娴嬩簳閬撳彔鍔犳樉绀猴紝"
-                "涔熷彲鎷栧叆涓嶅悓娴嬩簳閬撳苟鍒楀姣旓紱"
-                "鍙抽敭娴嬩簳閬撳彲鍒犻櫎锛屽彸閿┖鐧藉尯鍩熷彲鏂板鎴栨竻绌恒€?
+                f"已加载测井道: {len(non_empty_tracks)} / {len(self._tracks)}  "
+                f"曲线总数: {total_curve_count}。"
+                "可将鏇村同井曲线鎷栧叆鍚屼竴测井閬撳彔鍔犳樉绀猴紝"
+                "涔熷彲鎷栧叆涓嶅悓测井閬撳苟并列对比；"
+                "右键测井道可删除，右键空白区域可新增或清空。"
             )
         else:
             self._current_well_name = ""
             self.summary_label.setText(
-                "鍙抽敭绌虹櫧鍖哄煙鍙柊澧炴祴浜曢亾锛?
-                "鍐嶆妸宸︿晶璧勬簮鏍戜腑鐨勪簳鏇茬嚎鎷栧埌娴嬩簳閬撲腑銆?
+                "右键空白区域可新增测井道，"
+                "再把左侧资源树中的井曲线拖到测井道中。"
             )
 
     def set_result(self, result: dict) -> None:
@@ -26108,18 +26102,18 @@ class SyntheticRecordStripPage(WellLogStripPage):
         depth_value = float(probe["depth"])
         value = float(probe["value"])
         track_id = int(probe["track_id"])
-        curve_name = str(probe.get("curve_name") or "鏇茬嚎")
+        curve_name = str(probe.get("curve_name") or "曲线")
         curve_unit = str(probe.get("curve_unit") or "").strip()
         unit_suffix = f" {curve_unit}" if curve_unit else ""
         time_value = self._time_for_depth(depth_value)
-        time_suffix = f"  鏃堕棿={time_value:.1f} ms" if time_value is not None and np.isfinite(time_value) else ""
+        time_suffix = f"  时间={time_value:.1f} ms" if time_value is not None and np.isfinite(time_value) else ""
         self.shared_vertical_crosshair.setValue(plot_x)
         self.shared_horizontal_crosshair.setValue(depth_value)
         self.shared_vertical_crosshair.setVisible(True)
         self.shared_horizontal_crosshair.setVisible(True)
         self.cursor_label.setText(
-            f"鍗佸瓧鍏夋爣锛氭祴浜曢亾 {track_id}  {curve_name}  娣卞害={WellLogTrackWidget._depth_value_string(depth_value)} m"
-            f"{time_suffix}  鏁板€?{WellLogTrackWidget._format_axis_value(value)}{unit_suffix}"
+            f"十字光标：测井道 {track_id}  {curve_name}  深度={WellLogTrackWidget._depth_value_string(depth_value)} m"
+            f"{time_suffix}  数值={WellLogTrackWidget._format_axis_value(value)}{unit_suffix}"
         )
 
     def _render_shared_plot(self) -> None:
@@ -26140,11 +26134,11 @@ class StratigraphyPreviewPage(QWidget):
 
         layout = QVBoxLayout(self)
 
-        self.title_label = QLabel(f"{STRATIGRAPHY_LABEL}鍥惧舰鏄剧ず")
+        self.title_label = QLabel(f"{STRATIGRAPHY_LABEL}图形显示")
         self.title_label.setStyleSheet("font-size: 18px; font-weight: 600; color: #154360;")
         layout.addWidget(self.title_label)
 
-        self.summary_label = QLabel("绛夊緟鍦拌川鍒嗗眰鏁版嵁鍔犺浇")
+        self.summary_label = QLabel("等待地质分层数据加载")
         self.summary_label.setWordWrap(True)
         self.summary_label.setStyleSheet("color: #5d6d7e;")
         layout.addWidget(self.summary_label)
@@ -26163,19 +26157,19 @@ class StratigraphyPreviewPage(QWidget):
         controls_layout.setVerticalSpacing(6)
 
         self.sort_combo = QComboBox()
-        self.sort_combo.addItem("鎸変簳鍙锋帓搴?, "well_name")
-        self.sort_combo.addItem("鎸夊钩鍧囬《娣辨帓搴?, "top_depth")
+        self.sort_combo.addItem("按井号排序", "well_name")
+        self.sort_combo.addItem("按平均顶深排序", "top_depth")
         self.layer_combo = QComboBox()
         self.layer_combo.setMinimumWidth(160)
-        self.show_labels_checkbox = QCheckBox("鏄剧ず灞傚悕")
+        self.show_labels_checkbox = QCheckBox("显示层名")
         self.show_labels_checkbox.setChecked(True)
-        self.select_default_button = QPushButton("榛樿閫夋嫨")
-        self.select_all_button = QPushButton("鍏ㄩ€?)
-        self.clear_selection_button = QPushButton("娓呯┖閫夋嫨")
+        self.select_default_button = QPushButton("榛樿选择")
+        self.select_all_button = QPushButton("全选")
+        self.clear_selection_button = QPushButton("娓呯┖选择")
 
-        controls_layout.addWidget(QLabel("浜曟帓搴?), 0, 0)
+        controls_layout.addWidget(QLabel("井排序"), 0, 0)
         controls_layout.addWidget(self.sort_combo, 0, 1)
-        controls_layout.addWidget(QLabel("浜曢棿瀵规瘮灞備綅"), 0, 2)
+        controls_layout.addWidget(QLabel("井间对比层位"), 0, 2)
         controls_layout.addWidget(self.layer_combo, 0, 3)
         controls_layout.addWidget(self.show_labels_checkbox, 0, 4)
         controls_layout.addWidget(self.select_default_button, 0, 5)
@@ -26191,7 +26185,7 @@ class StratigraphyPreviewPage(QWidget):
         selector_panel.setMinimumWidth(190)
         selector_layout = QVBoxLayout(selector_panel)
         selector_layout.setContentsMargins(0, 0, 0, 0)
-        selector_layout.addWidget(QLabel("浜曞垪琛?))
+        selector_layout.addWidget(QLabel("井列表"))
         self.well_list = QListWidget()
         self.well_list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         selector_layout.addWidget(self.well_list, 1)
@@ -26219,7 +26213,7 @@ class StratigraphyPreviewPage(QWidget):
         plot_splitter.setStretchFactor(0, 3)
         plot_splitter.setStretchFactor(1, 2)
 
-        self.compare_info_label = QLabel("璇烽€夋嫨浜曞拰灞備綅鍚庢煡鐪嬩簳闂村姣斻€?)
+        self.compare_info_label = QLabel("请选择井和层位后查看井间对比。")
         self.compare_info_label.setWordWrap(True)
         self.compare_info_label.setStyleSheet("color: #5d6d7e;")
         layout.addWidget(self.compare_info_label)
@@ -26296,7 +26290,7 @@ class StratigraphyPreviewPage(QWidget):
 
     def update_view(self, dataset: sqlite3.Row) -> None:
         self._dataset_name = str(dataset["name"] or "")
-        self.title_label.setText(f"{STRATIGRAPHY_LABEL}鍥惧舰鏄剧ず: {self._dataset_name}")
+        self.title_label.setText(f"{STRATIGRAPHY_LABEL}图形显示: {self._dataset_name}")
         self._records = _load_stratigraphy_records(dict(dataset))
         self._records_by_well = _group_stratigraphy_records_by_well(self._records)
         layer_counts: dict[str, int] = {}
@@ -26323,16 +26317,16 @@ class StratigraphyPreviewPage(QWidget):
         self.layer_combo.blockSignals(False)
 
         if not self._records_by_well:
-            self.summary_label.setText("褰撳墠鍦拌川鍒嗗眰鏁版嵁涓虹┖銆?)
-            self.compare_info_label.setText("娌℃湁鍙樉绀虹殑浜曞垎灞傝褰曘€?)
+            self.summary_label.setText("当前地质分层数据为空。")
+            self.compare_info_label.setText("没有可显示的井分层记录。")
             self.well_list.clear()
             self.column_plot.clear()
             self.compare_plot.clear()
             return
 
         self.summary_label.setText(
-            f"宸插姞杞?{len(self._records)} 鏉″垎灞傝褰曪紝瑕嗙洊 {len(self._records_by_well)} 鍙ｄ簳銆?
-            " 宸︿晶鍙閫変簳锛屽彸渚т笂鏂规樉绀轰簳鏌辩姸鍥撅紝涓嬫柟鏄剧ず鎸囧畾灞備綅鐨勪簳闂村姣斻€?
+            f"已加载 {len(self._records)} 条分层记录，覆盖 {len(self._records_by_well)} 口井。"
+            " 左侧可多选井，右侧上方显示井柱状图，下方显示指定层位的井间对比。"
         )
         self._rebuild_well_selector()
 
@@ -26409,7 +26403,7 @@ class StratigraphyPreviewPage(QWidget):
         y_padding = max(depth_span * 0.04, 2.0)
         self.column_plot.setXRange(-x_padding, float(len(well_names) - 1) + x_padding, padding=0)
         self.column_plot.setYRange(depth_min - y_padding, depth_max + y_padding, padding=0)
-        self.column_plot.setTitle(f"{STRATIGRAPHY_LABEL}浜曟煴鐘跺浘瀵规瘮")
+        self.column_plot.setTitle(f"{STRATIGRAPHY_LABEL}井柱状图对比")
 
     def _render_compare_plot(self, records_by_well: dict[str, list[dict]], layer_name: str) -> None:
         self.compare_plot.clear()
@@ -26420,12 +26414,12 @@ class StratigraphyPreviewPage(QWidget):
         self.compare_plot.invertY(True)
 
         if not records_by_well:
-            self.compare_plot.setTitle("浜曢棿灞備綅瀵规瘮")
-            self.compare_info_label.setText("璇烽€夋嫨鑷冲皯涓€鍙ｄ簳銆?)
+            self.compare_plot.setTitle("井间层位对比")
+            self.compare_info_label.setText("请选择至少一口井。")
             return
         if not layer_name:
-            self.compare_plot.setTitle("浜曢棿灞備綅瀵规瘮")
-            self.compare_info_label.setText("褰撳墠鏁版嵁涓病鏈夊彲鐢ㄤ簬瀵规瘮鐨勫眰浣嶅悕绉般€?)
+            self.compare_plot.setTitle("井间层位对比")
+            self.compare_info_label.setText("当前数据中没有可用于对比的层位名称。")
             return
 
         well_names = list(records_by_well.keys())
@@ -26452,8 +26446,8 @@ class StratigraphyPreviewPage(QWidget):
             axis_ticks = [(float(index), well_name) for index, well_name in enumerate(well_names)]
             plot_item.getAxis("bottom").setTicks([axis_ticks])
             self.compare_plot.setXRange(-0.8, float(len(well_names) - 1) + 0.8, padding=0)
-            self.compare_plot.setTitle(f"灞備綅瀵规瘮: {layer_name}")
-            self.compare_info_label.setText(f"褰撳墠閫変腑浜曚腑娌℃湁鈥渰layer_name}鈥濆眰浣嶃€?)
+            self.compare_plot.setTitle(f"层位对比: {layer_name}")
+            self.compare_info_label.setText(f"当前选中井中没有“{layer_name}”层位。")
             return
 
         x_array = np.asarray(x_values, dtype=np.float64)
@@ -26487,11 +26481,11 @@ class StratigraphyPreviewPage(QWidget):
         depth_span = max(depth_max - depth_min, 1.0)
         self.compare_plot.setXRange(-0.8, float(len(well_names) - 1) + 0.8, padding=0)
         self.compare_plot.setYRange(depth_min - depth_span * 0.08, depth_max + depth_span * 0.08, padding=0)
-        self.compare_plot.setTitle(f"灞備綅浜曢棿瀵规瘮: {layer_name}")
+        self.compare_plot.setTitle(f"层位井间对比: {layer_name}")
         self.compare_info_label.setText(
-            f"灞備綅鈥渰layer_name}鈥濆凡鍦?{len(available_well_names)} 鍙ｄ簳涓尮閰嶃€?
-            f" 椤舵繁鑼冨洿 {float(np.min(top_array)):.2f} - {float(np.max(top_array)):.2f} m锛?
-            f" 鍘氬害鑼冨洿 {float(np.min(bottom_array - top_array)):.2f} - {float(np.max(bottom_array - top_array)):.2f} m銆?
+            f"层位“{layer_name}”已在 {len(available_well_names)} 口井中匹配。"
+            f" 顶深范围 {float(np.min(top_array)):.2f} - {float(np.max(top_array)):.2f} m；"
+            f" 厚度范围 {float(np.min(bottom_array - top_array)):.2f} - {float(np.max(bottom_array - top_array)):.2f} m。"
         )
 
 
@@ -26501,11 +26495,11 @@ class WellLocationPreviewPage(QWidget):
         self._text_items: list[pg.TextItem] = []
 
         layout = QVBoxLayout(self)
-        self.title_label = QLabel("浜曚綅淇℃伅鍥惧舰鏄剧ず")
+        self.title_label = QLabel("井位信息图形显示")
         self.title_label.setStyleSheet("font-size: 18px; font-weight: 600; color: #154360;")
         layout.addWidget(self.title_label)
 
-        self.summary_label = QLabel("绛夊緟浜曚綅淇℃伅鍔犺浇")
+        self.summary_label = QLabel("等待井位信息加载")
         self.summary_label.setStyleSheet("color: #5d6d7e;")
         layout.addWidget(self.summary_label)
 
@@ -26524,7 +26518,7 @@ class WellLocationPreviewPage(QWidget):
         self._text_items = []
 
     def update_view(self, dataset: sqlite3.Row) -> None:
-        self.title_label.setText(f"浜曚綅淇℃伅鍥惧舰鏄剧ず: {dataset['name']}")
+        self.title_label.setText(f"井位信息图形显示: {dataset['name']}")
         self.plot_widget.clear()
         self._clear_text_items()
 
@@ -26534,7 +26528,7 @@ class WellLocationPreviewPage(QWidget):
             wells = []
 
         if not isinstance(wells, list) or not wells:
-            self.summary_label.setText("褰撳墠浜曚綅鏁版嵁涓虹┖")
+            self.summary_label.setText("当前井位数据为空")
             return
 
         x_values = np.asarray([float(record.get("x", 0.0)) for record in wells], dtype=np.float64)
@@ -26561,8 +26555,8 @@ class WellLocationPreviewPage(QWidget):
         self.plot_widget.setXRange(float(x_values.min()) - x_padding, float(x_values.max()) + x_padding, padding=0)
         self.plot_widget.setYRange(float(y_values.min()) - y_padding, float(y_values.max()) + y_padding, padding=0)
         self.summary_label.setText(
-            f"浜曟暟锛歿len(wells)}  X鑼冨洿锛歿float(x_values.min()):.2f} ~ {float(x_values.max()):.2f}  "
-            f"Y鑼冨洿锛歿float(y_values.min()):.2f} ~ {float(y_values.max()):.2f}"
+            f"井数：{len(wells)}  X范围：{float(x_values.min()):.2f} ~ {float(x_values.max()):.2f}  "
+            f"Y范围：{float(y_values.min()):.2f} ~ {float(y_values.max()):.2f}"
         )
 
 
@@ -26651,7 +26645,7 @@ class ProductionPreviewPage(QWidget):
         super().__init__(parent)
         layout = QVBoxLayout(self)
 
-        self.title_label = QLabel("鐢熶骇鏁版嵁鍥惧舰鏄剧ず")
+        self.title_label = QLabel("生产数据图形显示")
         self.title_label.setStyleSheet("font-size: 18px; font-weight: 600; color: #154360;")
         layout.addWidget(self.title_label)
 
@@ -26663,7 +26657,7 @@ class ProductionPreviewPage(QWidget):
         layout.addWidget(self.plot_widget, 1)
 
     def render_preview(self, preview_payload: dict) -> None:
-        self.title_label.setText(f"鐢熶骇鏁版嵁鍥惧舰鏄剧ず: {preview_payload.get('dataset_name', '')}")
+        self.title_label.setText(f"生产数据图形显示: {preview_payload.get('dataset_name', '')}")
         self.plot_widget.clear()
         self.plot_widget.addLegend()
         for curve_payload in preview_payload.get("curves", []):
@@ -26736,11 +26730,11 @@ class SeismicWaveletPreviewPage(QWidget):
         super().__init__(parent)
         layout = QVBoxLayout(self)
 
-        self.title_label = QLabel(f"{SEISMIC_WAVELET_LABEL}鍥惧舰鏄剧ず")
+        self.title_label = QLabel(f"{SEISMIC_WAVELET_LABEL}图形显示")
         self.title_label.setStyleSheet("font-size: 18px; font-weight: 600; color: #154360;")
         layout.addWidget(self.title_label)
 
-        self.summary_label = QLabel("绛夊緟鍦伴渿瀛愭尝鏁版嵁鍔犺浇")
+        self.summary_label = QLabel("等待地震子波数据加载")
         self.summary_label.setWordWrap(True)
         self.summary_label.setStyleSheet("color: #5d6d7e; padding: 2px 0 4px 0;")
         layout.addWidget(self.summary_label)
@@ -26794,12 +26788,12 @@ class SeismicWaveletPreviewPage(QWidget):
     def render_preview(self, preview_payload: dict) -> None:
         payload = dict(preview_payload or {})
         method_key = str(payload.get("method_key") or "")
-        method_label = str(payload.get("method_label") or "鍦伴渿瀛愭尝")
+        method_label = str(payload.get("method_label") or "地震子波")
         dataset_name = str(payload.get("dataset_name") or "")
         source_dataset_name = str(payload.get("source_dataset_name") or "-")
         well_name = str(payload.get("well_name") or "-")
 
-        self.title_label.setText(f"{SEISMIC_WAVELET_LABEL}鍥惧舰鏄剧ず: {dataset_name}" if dataset_name else f"{SEISMIC_WAVELET_LABEL}鍥惧舰鏄剧ず")
+        self.title_label.setText(f"{SEISMIC_WAVELET_LABEL}图形显示: {dataset_name}" if dataset_name else f"{SEISMIC_WAVELET_LABEL}图形显示")
 
         wavelet_time_ms = np.asarray(payload.get("wavelet_time_ms", []), dtype=np.float64)
         wavelet = np.asarray(payload.get("wavelet", []), dtype=np.float64)
@@ -26817,59 +26811,59 @@ class SeismicWaveletPreviewPage(QWidget):
         lag_scan_ms = np.asarray(payload.get("lag_scan_ms", []), dtype=np.float64)
         lag_scan_correlation = np.asarray(payload.get("lag_scan_correlation", []), dtype=np.float64)
 
-        self._reset_plot(self.wavelet_plot, "鍦伴渿瀛愭尝", "Amp", "Time (ms)")
+        self._reset_plot(self.wavelet_plot, "地震子波", "Amp", "Time (ms)")
         if wavelet_time_ms.size and wavelet.size == wavelet_time_ms.size:
             self.wavelet_plot.plot(wavelet_time_ms, wavelet, pen=pg.mkPen("#7c3aed", width=1.7))
             self.wavelet_plot.addItem(pg.InfiniteLine(pos=0.0, angle=90, movable=False, pen=pg.mkPen("#9aa4b2", width=0.8)))
 
-        self._reset_plot(self.spectrum_plot, "骞呭害璋?, "Amp", "Freq (Hz)")
+        self._reset_plot(self.spectrum_plot, "幅度谱", "Amp", "Freq (Hz)")
         self.spectrum_plot.getPlotItem().addLegend(offset=(8, 8))
         if spectrum_freq_hz.size and spectrum_amplitude.size == spectrum_freq_hz.size:
-            self.spectrum_plot.plot(spectrum_freq_hz, spectrum_amplitude, pen=pg.mkPen("#0f766e", width=1.6), name="鎻愬彇瀛愭尝")
+            self.spectrum_plot.plot(spectrum_freq_hz, spectrum_amplitude, pen=pg.mkPen("#0f766e", width=1.6), name="提取子波")
         if target_freq_hz.size and target_spectrum.size == target_freq_hz.size:
-            self.spectrum_plot.plot(target_freq_hz, target_spectrum, pen=pg.mkPen("#64748b", width=1.3), name="鐩爣璋?)
+            self.spectrum_plot.plot(target_freq_hz, target_spectrum, pen=pg.mkPen("#64748b", width=1.3), name="目标谱")
         if matched_spectrum.size and target_freq_hz.size == matched_spectrum.size:
-            self.spectrum_plot.plot(target_freq_hz, matched_spectrum, pen=pg.mkPen("#e11d48", width=1.2), name="鍖归厤璋?)
+            self.spectrum_plot.plot(target_freq_hz, matched_spectrum, pen=pg.mkPen("#e11d48", width=1.2), name="匹配谱")
 
-        self._reset_plot(self.trace_plot, "鍦伴渿閬?鎷熷悎閬?, "Time (ms)", "Amp", invert_y=True)
+        self._reset_plot(self.trace_plot, "地震道/拟合道", "Time (ms)", "Amp", invert_y=True)
         self.trace_plot.getPlotItem().addLegend(offset=(8, 8))
         self.trace_plot.addItem(pg.InfiniteLine(pos=0.0, angle=90, movable=False, pen=pg.mkPen("#8b95a1", width=0.8)))
         if samples_ms.size and seismic_trace.size == samples_ms.size:
-            self.trace_plot.plot(seismic_trace, samples_ms, pen=pg.mkPen("#1f2937", width=1.4), name="鍦伴渿閬?)
+            self.trace_plot.plot(seismic_trace, samples_ms, pen=pg.mkPen("#1f2937", width=1.4), name="地震道")
         if samples_ms.size and modeled_trace.size == samples_ms.size:
-            self.trace_plot.plot(modeled_trace, samples_ms, pen=pg.mkPen("#d9480f", width=1.4), name="鎷熷悎閬?)
+            self.trace_plot.plot(modeled_trace, samples_ms, pen=pg.mkPen("#d9480f", width=1.4), name="拟合道")
         self.trace_plot.setXRange(-1.2, 1.2, padding=0.05)
 
         if method_key == "well_seismic_joint":
-            self._reset_plot(self.diagnostic_plot, "鏃剁Щ鎵弿", "Corr", "Lag (ms)")
+            self._reset_plot(self.diagnostic_plot, "时移扫描", "Corr", "Lag (ms)")
             if lag_scan_ms.size and lag_scan_correlation.size == lag_scan_ms.size:
                 self.diagnostic_plot.plot(lag_scan_ms, lag_scan_correlation, pen=pg.mkPen("#2563eb", width=1.6))
         elif method_key == "stat_spectrum_match":
-            self._reset_plot(self.diagnostic_plot, "璋卞尮閰嶆畫宸?, "Residual", "Freq (Hz)")
+            self._reset_plot(self.diagnostic_plot, "谱匹配残差", "Residual", "Freq (Hz)")
             if target_freq_hz.size and spectrum_residual.size == target_freq_hz.size:
                 self.diagnostic_plot.addItem(pg.InfiniteLine(pos=0.0, angle=0, movable=False, pen=pg.mkPen("#8b95a1", width=0.8)))
                 self.diagnostic_plot.plot(target_freq_hz, spectrum_residual, pen=pg.mkPen("#2563eb", width=1.6))
         else:
-            self._reset_plot(self.diagnostic_plot, "鑷浉鍏冲嚱鏁?, "Amp", "Lag (ms)")
+            self._reset_plot(self.diagnostic_plot, "自相关函数", "Amp", "Lag (ms)")
             if autocorr_lag_ms.size and autocorr_values.size == autocorr_lag_ms.size:
                 self.diagnostic_plot.addItem(pg.InfiniteLine(pos=0.0, angle=90, movable=False, pen=pg.mkPen("#8b95a1", width=0.8)))
                 self.diagnostic_plot.plot(autocorr_lag_ms, autocorr_values, pen=pg.mkPen("#2563eb", width=1.6))
 
         if wavelet.size == 0:
-            self.summary_label.setText("褰撳墠鍦伴渿瀛愭尝鏁版嵁涓虹┖")
+            self.summary_label.setText("当前地震子波数据为空")
             return
 
         summary_parts = [
-            f"鏂规硶: {method_label}",
-            f"鍦伴渿浣? {source_dataset_name or '-'}",
-            f"浜曞彿: {well_name or '-'}",
-            f"涓婚浼拌: {float(payload.get('dominant_frequency_hz') or 0.0):.1f} Hz",
-            f"瀛愭尝闀垮害: {float(payload.get('wavelet_length_ms') or 0.0):.1f} ms",
+            f"方法: {method_label}",
+            f"地震体 {source_dataset_name or '-'}",
+            f"井号: {well_name or '-'}",
+            f"主频估计: {float(payload.get('dominant_frequency_hz') or 0.0):.1f} Hz",
+            f"子波长度: {float(payload.get('wavelet_length_ms') or 0.0):.1f} ms",
             f"閲囨牱闂撮殧: {float(payload.get('sample_interval_ms') or 0.0):.3f} ms",
         ]
         if int(payload.get("used_trace_count") or 0) > 0:
             summary_parts.append(
-                f"缁熻閬撴暟: {int(payload.get('used_trace_count') or 0)} / {int(payload.get('trace_sample_count') or 0)}"
+                f"统计道数: {int(payload.get('used_trace_count') or 0)} / {int(payload.get('trace_sample_count') or 0)}"
             )
         self.summary_label.setText("  ".join(summary_parts))
 
@@ -26890,7 +26884,7 @@ class SyntheticRecordFinalFigureWidget(QWidget):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self._last_result: dict | None = None
-        self._placeholder_label = QLabel("鏈€缁堝嚭鍥惧皢鍦ㄨ繖閲屾樉绀恒€?)
+        self._placeholder_label = QLabel("最终出图将显示在这里。")
         self._placeholder_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._placeholder_label.setWordWrap(True)
         self._placeholder_label.setStyleSheet("color: #64748b; padding: 18px;")
@@ -26909,11 +26903,11 @@ class SyntheticRecordFinalFigureWidget(QWidget):
             layout.addWidget(self._canvas, 1)
             self._canvas.hide()
         else:
-            self._placeholder_label.setText("褰撳墠鐜鏈畨瑁?Matplotlib锛屾棤娉曟樉绀烘渶缁堝嚭鍥俱€?)
+            self._placeholder_label.setText("当前环境未安装 Matplotlib，无法显示最终出图。")
 
     def clear_plot(self, message: str | None = None) -> None:
         self._last_result = None
-        self._placeholder_label.setText(str(message or "鏈€缁堝嚭鍥惧皢鍦ㄨ繖閲屾樉绀恒€?))
+        self._placeholder_label.setText(str(message or "最终出图将显示在这里。"))
         self._placeholder_label.show()
         if self._figure is not None and self._canvas is not None:
             self._figure.clear()
@@ -27159,7 +27153,7 @@ class SyntheticRecordFinalFigureWidget(QWidget):
     def set_result(self, result: dict) -> None:
         self._last_result = dict(result)
         if not MATPLOTLIB_AVAILABLE or self._figure is None or self._canvas is None:
-            self._placeholder_label.setText("褰撳墠鐜鏈畨瑁?Matplotlib锛屾棤娉曟樉绀烘渶缁堝嚭鍥俱€?)
+            self._placeholder_label.setText("当前环境未安装 Matplotlib，无法显示最终出图。")
             self._placeholder_label.show()
             return
         track_payloads = result.get("final_track_payloads")
@@ -27172,7 +27166,7 @@ class SyntheticRecordFinalFigureWidget(QWidget):
         depth_axis = self._resolve_depth_axis(result, track_payloads)
         finite_depth = depth_axis[np.isfinite(depth_axis)]
         if finite_depth.size < 2:
-            self.clear_plot("褰撳墠缁撴灉缂哄皯鍙敤浜?Matplotlib 鍑哄浘鐨勬繁搴﹁酱銆?)
+            self.clear_plot("当前结果缺少可用于 Matplotlib 出图的深度轴。")
             return
 
         log_payloads = [dict(payload) for payload in (track_payloads.get("logs") or []) if isinstance(payload, dict)]
@@ -27190,7 +27184,7 @@ class SyntheticRecordFinalFigureWidget(QWidget):
         if seismic_payload is not None:
             subplot_specs.append(("seismic", seismic_payload, 1.9))
         if not subplot_specs:
-            self.clear_plot("褰撳墠缁撴灉娌℃湁鍙敤浜?Matplotlib 鍑哄浘鐨勬洸绾裤€?)
+            self.clear_plot("当前结果没有可用于 Matplotlib 出图的曲线。")
             return
 
         self._figure.clear()
@@ -27303,8 +27297,8 @@ class SyntheticRecordPage(QWidget):
         self.dt_combo = QComboBox()
         self.rhob_combo = QComboBox()
         self.wavelet_source_combo = QComboBox()
-        self.wavelet_source_combo.addItem("Ricker瀛愭尝", "ricker")
-        self.wavelet_source_combo.addItem("宸蹭繚瀛樺湴闇囧瓙娉?, "saved_wavelet")
+        self.wavelet_source_combo.addItem("Ricker子波", "ricker")
+        self.wavelet_source_combo.addItem("已保存地震子波", "saved_wavelet")
         self.saved_wavelet_combo = QComboBox()
         self.constant_density_spin = QDoubleSpinBox()
         self.constant_density_spin.setDecimals(3)
@@ -27330,36 +27324,36 @@ class SyntheticRecordPage(QWidget):
         self.trace_count_spin.setRange(1, 100)
         self.trace_count_spin.setSingleStep(1)
         self.trace_count_spin.setValue(10)
-        self.run_button = QPushButton("鐢熸垚鍚堟垚璁板綍")
-        self.apply_best_shift_button = QPushButton("甯﹀叆鏈€浣虫椂绉?)
+        self.run_button = QPushButton("生成合成记录")
+        self.apply_best_shift_button = QPushButton("带入最佳时移")
         self.apply_best_shift_button.setEnabled(False)
 
-        controls_layout.addWidget(QLabel("褰撳墠宸ュ尯"), 0, 0)
+        controls_layout.addWidget(QLabel("当前工区"), 0, 0)
         controls_layout.addWidget(self.project_value_label, 0, 1)
-        controls_layout.addWidget(QLabel("鍦伴渿浣?), 0, 2)
+        controls_layout.addWidget(QLabel("地震体"), 0, 2)
         controls_layout.addWidget(self.seismic_combo, 0, 3)
-        controls_layout.addWidget(QLabel("浜曞彿"), 0, 4)
+        controls_layout.addWidget(QLabel("井号"), 0, 4)
         controls_layout.addWidget(self.well_combo, 0, 5)
-        controls_layout.addWidget(QLabel("鏃跺樊鏇茬嚎"), 1, 0)
+        controls_layout.addWidget(QLabel("鏃跺樊曲线"), 1, 0)
         controls_layout.addWidget(self.dt_combo, 1, 1)
-        controls_layout.addWidget(QLabel("瀵嗗害鏇茬嚎"), 1, 2)
+        controls_layout.addWidget(QLabel("密度曲线"), 1, 2)
         controls_layout.addWidget(self.rhob_combo, 1, 3)
-        controls_layout.addWidget(QLabel("甯告暟瀵嗗害(g/cc)"), 1, 4)
+        controls_layout.addWidget(QLabel("常数密度(g/cc)"), 1, 4)
         controls_layout.addWidget(self.constant_density_spin, 1, 5)
-        controls_layout.addWidget(QLabel("瀛愭尝鏉ユ簮"), 2, 0)
+        controls_layout.addWidget(QLabel("子波来源"), 2, 0)
         controls_layout.addWidget(self.wavelet_source_combo, 2, 1)
-        controls_layout.addWidget(QLabel("宸蹭繚瀛樺瓙娉?), 2, 2)
+        controls_layout.addWidget(QLabel("已保存子波"), 2, 2)
         controls_layout.addWidget(self.saved_wavelet_combo, 2, 3)
-        controls_layout.addWidget(QLabel("鏃剁Щ(ms)"), 2, 4)
+        controls_layout.addWidget(QLabel("时移(ms)"), 2, 4)
         controls_layout.addWidget(self.time_shift_spin, 2, 5)
-        controls_layout.addWidget(QLabel("瀛愭尝涓婚(Hz)"), 3, 0)
+        controls_layout.addWidget(QLabel("子波主频(Hz)"), 3, 0)
         controls_layout.addWidget(self.wavelet_freq_spin, 3, 1)
-        controls_layout.addWidget(QLabel("瀛愭尝闀垮害(ms)"), 3, 2)
+        controls_layout.addWidget(QLabel("子波长度(ms)"), 3, 2)
         controls_layout.addWidget(self.wavelet_length_spin, 3, 3)
-        controls_layout.addWidget(QLabel("鎶藉彇閬撴暟"), 3, 4)
+        controls_layout.addWidget(QLabel("抽取道数"), 3, 4)
         controls_layout.addWidget(self.trace_count_spin, 3, 5)
 
-        self.summary_label = QLabel("璇蜂娇鐢ㄥ伐鍏锋爮涓殑鈥滃揩閫熺敓鎴愨€濋厤缃湴闇囦綋銆佷簳鍙蜂互鍙?DT/RHOB 鏇茬嚎鍚庣敓鎴愬悎鎴愯褰曘€?)
+        self.summary_label = QLabel("请使用工具栏中的“快速生成”配置地震体、井号以及 DT/RHOB 曲线后生成合成记录。")
         self.summary_label.setWordWrap(True)
         self.summary_label.setStyleSheet("color: #5d6d7e; padding: 2px 0 4px 0;")
         layout.addWidget(self.summary_label)
@@ -27368,7 +27362,7 @@ class SyntheticRecordPage(QWidget):
         self.strip_page = SyntheticRecordStripPage()
         self.final_plot_page = SyntheticRecordFinalFigureWidget()
         self.result_tabs.addTab(self.strip_page, "浜や簰瑙嗗浘")
-        self.result_tabs.addTab(self.final_plot_page, "鏈€缁堝嚭鍥?)
+        self.result_tabs.addTab(self.final_plot_page, "最终出图")
         layout.addWidget(self.result_tabs, 1)
 
         self.well_combo.currentIndexChanged.connect(self._handle_well_changed)
@@ -27390,7 +27384,7 @@ class SyntheticRecordPage(QWidget):
         self.strip_page.timeDepthTableSaveRequested.connect(self._emit_time_depth_table_save_requested)
 
         self._update_wavelet_source_state()
-        self.clear_result("璇烽€夋嫨鍙敤宸ュ尯鍚庯紝閫氳繃鈥滃揩閫熺敓鎴愨€濆紑濮嬬敓鎴愬悎鎴愯褰曘€?)
+        self.clear_result("请选择可用工区后，通过“快速生成”开始生成合成记录。")
 
     def has_result(self) -> bool:
         return isinstance(self._last_result, dict) and bool(self._last_result)
@@ -27506,9 +27500,9 @@ class SyntheticRecordPage(QWidget):
         self.seismic_combo.clear()
         self.well_combo.clear()
         for option in seismic_options:
-            self.seismic_combo.addItem(str(option.get("label") or option.get("name") or "鍦伴渿浣?), dict(option))
+            self.seismic_combo.addItem(str(option.get("label") or option.get("name") or "地震体"), dict(option))
         for option in well_options:
-            self.well_combo.addItem(str(option.get("label") or option.get("well_name") or "浜?), dict(option))
+            self.well_combo.addItem(str(option.get("label") or option.get("well_name") or "井"), dict(option))
         self.seismic_combo.blockSignals(False)
         self.well_combo.blockSignals(False)
 
@@ -27535,9 +27529,9 @@ class SyntheticRecordPage(QWidget):
         self.clear_result(
             message
             or (
-                f"褰撳墠宸ュ尯: {self._project_name or '-'}锛岃閫夋嫨鍦伴渿浣撱€佷簳鍙蜂互鍙?DT/RHOB 鏇茬嚎鍚庣敓鎴愬悎鎴愯褰曘€?
+                f"当前工区: {self._project_name or '-'}，请选择地震体、井号以及 DT/RHOB 曲线后生成合成记录。"
                 if self._project_id is not None
-                else "褰撳墠娌℃湁鍙敤浜庡悎鎴愯褰曠殑宸ュ尯銆?
+                else "当前没有可用于合成记录的工区。"
             )
         )
         self._update_control_states()
@@ -27554,11 +27548,11 @@ class SyntheticRecordPage(QWidget):
         self.dt_combo.clear()
         self.rhob_combo.clear()
         for option in curve_options:
-            label = str(option.get("label") or option.get("curve_name") or "鏇茬嚎")
+            label = str(option.get("label") or option.get("curve_name") or "曲线")
             payload = dict(option)
             self.dt_combo.addItem(label, payload)
             self.rhob_combo.addItem(label, payload)
-        self.rhob_combo.insertItem(0, "鏃犲瘑搴︽洸绾匡紝浣跨敤甯告暟瀵嗗害", None)
+        self.rhob_combo.insertItem(0, "无密度曲线，使用常数密度", None)
         self.dt_combo.blockSignals(False)
         self.rhob_combo.blockSignals(False)
 
@@ -27590,7 +27584,7 @@ class SyntheticRecordPage(QWidget):
         self.saved_wavelet_combo.blockSignals(True)
         self.saved_wavelet_combo.clear()
         for option in wavelet_options:
-            self.saved_wavelet_combo.addItem(str(option.get("label") or option.get("name") or "鍦伴渿瀛愭尝"), dict(option))
+            self.saved_wavelet_combo.addItem(str(option.get("label") or option.get("name") or "地震子波"), dict(option))
         self.saved_wavelet_combo.blockSignals(False)
 
         if self.saved_wavelet_combo.count() > 0:
@@ -27693,12 +27687,12 @@ class SyntheticRecordPage(QWidget):
 
         self.strip_page.set_result(result)
         self.final_plot_page.set_result(result)
-        density_name = str(result.get("density_name") or "甯告暟瀵嗗害")
+        density_name = str(result.get("density_name") or "常数密度")
         density_unit = str(result.get("density_unit") or "g/cc")
         current_corr = float(result.get("current_correlation") or 0.0)
         best_corr = float(result.get("best_correlation") or 0.0)
         best_shift = float(result.get("best_shift_ms") or 0.0)
-        wavelet_source_label = str(result.get("wavelet_source_label") or "Ricker瀛愭尝")
+        wavelet_source_label = str(result.get("wavelet_source_label") or "Ricker子波")
         wavelet_dataset_name = str(result.get("wavelet_dataset_name") or "")
         gather_used_trace_count = int(result.get("gather_used_trace_count") or 0)
         saved_dataset_names = [
@@ -27713,17 +27707,17 @@ class SyntheticRecordPage(QWidget):
             "  ".join(
                 part
                 for part in [
-                    f"宸ュ尯: {result.get('project_name', '-')}",
-                    f"浜曞彿: {result.get('well_name', '-')}",
-                    f"鍦伴渿浣? {result.get('seismic_dataset_name', '-')}",
-                    f"瀛愭尝鏉ユ簮: {wavelet_source_label}{(' / ' + wavelet_dataset_name) if wavelet_dataset_name else ''}",
+                    f"工区: {result.get('project_name', '-')}",
+                    f"井号: {result.get('well_name', '-')}",
+                    f"地震体 {result.get('seismic_dataset_name', '-')}",
+                    f"子波来源: {wavelet_source_label}{(' / ' + wavelet_dataset_name) if wavelet_dataset_name else ''}",
                     f"DT: {result.get('dt_curve_name', '-')}",
                     f"RHOB: {density_name} ({density_unit})",
-                    f"浜曚腑蹇冩娊鍙栭亾鏁? {gather_used_trace_count}",
-                    f"褰撳墠鐩稿叧绯绘暟: {current_corr:.3f}",
-                    f"鏈€浣虫椂绉? {best_shift:.1f} ms",
-                    f"鏈€浣崇浉鍏崇郴鏁? {best_corr:.3f}",
-                    f"淇濆瓨鏁版嵁: {' / '.join(saved_dataset_names)}" if saved_dataset_names else "",
+                    f"井中心抽取道数: {gather_used_trace_count}",
+                    f"当前相关系数: {current_corr:.3f}",
+                    f"最佳时移: {best_shift:.1f} ms",
+                    f"最佳相关系数: {best_corr:.3f}",
+                    f"保存数据: {' / '.join(saved_dataset_names)}" if saved_dataset_names else "",
                 ]
                 if part
             )
@@ -27735,7 +27729,7 @@ class SyntheticRecordQuickCreateDialog(QDialog):
     def __init__(self, page: SyntheticRecordPage, parent: QWidget | None = None):
         super().__init__(parent)
         self.page = page
-        self.setWindowTitle("蹇€熺敓鎴愬悎鎴愯褰?)
+        self.setWindowTitle("快速生成合成记录")
         self.setModal(False)
         self.setMinimumWidth(560)
 
@@ -27743,7 +27737,7 @@ class SyntheticRecordQuickCreateDialog(QDialog):
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(10)
 
-        self.caption_label = QLabel("閫夋嫨鍦伴渿浣撱€佷簳鍙枫€佹祴浜曟洸绾裤€佸瓙娉㈡潵婧愬拰浜曚腑蹇冩娊鍙栭亾鏁板悗鐢熸垚鍚堟垚璁板綍銆?)
+        self.caption_label = QLabel("选择地震体、井号、测井曲线、子波来源和井中心抽取道数后生成合成记录。")
         self.caption_label.setWordWrap(True)
         self.caption_label.setStyleSheet("color: #475569;")
         layout.addWidget(self.caption_label)
@@ -27776,9 +27770,9 @@ class SyntheticRecordQuickCreateDialog(QDialog):
         can_apply = self.page.run_button.isEnabled()
         self.ok_button.setEnabled(can_apply)
         self.caption_label.setText(
-            "閫夋嫨鍦伴渿浣撱€佷簳鍙枫€佹祴浜曟洸绾裤€佸瓙娉㈡潵婧愬拰浜曚腑蹇冩娊鍙栭亾鏁板悗鐢熸垚鍚堟垚璁板綍銆?
+            "选择地震体、井号、测井曲线、子波来源和井中心抽取道数后生成合成记录。"
             if self.page.current_project_id() is not None
-            else "褰撳墠娌℃湁鍙敤浜庡悎鎴愯褰曠殑宸ュ尯锛岃鍏堝湪璧勬簮鏍戜腑閫変腑宸ュ尯鎴栧叾涓嬫暟鎹€?
+            else "当前没有可用于合成记录的工区，请先在资源树中选中工区或其下数据。"
         )
 
     def _handle_ok_clicked(self) -> None:
@@ -27804,25 +27798,25 @@ class SyntheticRecordWindow(QMainWindow):
         self.action_quick_create.triggered.connect(self.open_quick_create_dialog)
         self.action_regenerate = QAction("閲嶆柊鐢熸垚", self)
         self.action_regenerate.triggered.connect(lambda _checked=False: self.page.run_button.click())
-        self.action_apply_best_shift = QAction("甯﹀叆鏈€浣虫椂绉?, self)
+        self.action_apply_best_shift = QAction("带入最佳时移", self)
         self.action_apply_best_shift.triggered.connect(lambda _checked=False: self.page.apply_best_shift_button.click())
-        self.action_reference_line_tool = QAction("姘村钩/浼哥缉绾?, self)
+        self.action_reference_line_tool = QAction("水平/伸缩线", self)
         self.action_reference_line_tool.setCheckable(True)
         self.action_reference_line_tool.toggled.connect(self.page.set_reference_line_tool_active)
-        self.action_close = QAction("鍏抽棴", self)
+        self.action_close = QAction("关闭", self)
         self.action_close.triggered.connect(lambda _checked=False: self.close())
 
-        file_menu = self.menuBar().addMenu("鏂囦欢")
+        file_menu = self.menuBar().addMenu("文件")
         file_menu.addAction(self.action_quick_create)
         file_menu.addSeparator()
         file_menu.addAction(self.action_close)
 
-        synthetic_menu = self.menuBar().addMenu("鍚堟垚璁板綍")
+        synthetic_menu = self.menuBar().addMenu("合成记录")
         synthetic_menu.addAction(self.action_quick_create)
         synthetic_menu.addSeparator()
         synthetic_menu.addAction(self.action_reference_line_tool)
 
-        toolbar = QToolBar("鍚堟垚璁板綍", self)
+        toolbar = QToolBar("合成记录", self)
         toolbar.setMovable(False)
         toolbar.addAction(self.action_quick_create)
         toolbar.addSeparator()
@@ -27831,7 +27825,7 @@ class SyntheticRecordWindow(QMainWindow):
 
         self.page.stateChanged.connect(self._sync_action_states)
         self._sync_action_states()
-        self.setWindowTitle("鍚堟垚璁板綍")
+        self.setWindowTitle("合成记录")
         self.resize(1380, 920)
 
     def _sync_action_states(self) -> None:
@@ -27876,26 +27870,26 @@ class GraphicsPanel(QWidget):
         self.production_page = ProductionPreviewPage()
         self.horizon_page = HorizonPreviewPage()
         self.placeholder_page = PlaceholderPage(
-            "娆㈣繋杩涘叆鍦扮悆鐗╃悊瑙ｉ噴宸ヤ綔鍙?,
-            f"宸︿晶鏍戝舰鍒楄〃鐢ㄤ簬绠＄悊宸ュ尯涓庡湴闇囥€佹祴浜曘€佺敓浜с€亄SEISMIC_HORIZON_LABEL}锛屽彸渚х敤浜庡浘褰㈡樉绀轰笌灞炴€ф祻瑙堛€?,
+            "欢迎进入地球物理解释工作台",
+            f"左侧树形列表用于管理工区与地震、测井、生产和{SEISMIC_HORIZON_LABEL}，右侧用于图形显示与属性浏览。",
         )
 
-        self.graph_stack.addTab(self.placeholder_page, "鍥惧舰鏄剧ず")
-        self.stack_tabs.addTab(self.graph_stack, "鍥惧舰鏄剧ず")
-        self.stack_tabs.addTab(self.seismic_page, "鍦伴渿娴嬬綉")
+        self.graph_stack.addTab(self.placeholder_page, "图形显示")
+        self.stack_tabs.addTab(self.graph_stack, "图形显示")
+        self.stack_tabs.addTab(self.seismic_page, "地震测网")
 
         self.property_table = QTableWidget(0, 2)
-        self.property_table.setHorizontalHeaderLabels(["灞炴€?, "鍊?])
+        self.property_table.setHorizontalHeaderLabels(["属性", "值"])
         self.property_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         self.property_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.property_table.verticalHeader().setVisible(False)
-        self.stack_tabs.addTab(self.property_table, "灞炴€т俊鎭?)
+        self.stack_tabs.addTab(self.property_table, "属性信息")
 
         self.workspace_overview = OverviewPage()
-        self.stack_tabs.addTab(self.workspace_overview, "鏁版嵁搴撴瑙?)
-        self.stack_tabs.addTab(self.well_strip_page, "娴嬩簳鏌辩姸鍥?)
+        self.stack_tabs.addTab(self.workspace_overview, "数据库概览")
+        self.stack_tabs.addTab(self.well_strip_page, "测井柱状图")
 
-    def _show_graph_page(self, page: QWidget, tab_title: str = "鍥惧舰鏄剧ず") -> None:
+    def _show_graph_page(self, page: QWidget, tab_title: str = "图形显示") -> None:
         self.graph_stack.clear()
         self.graph_stack.addTab(page, tab_title)
         self.stack_tabs.setCurrentIndex(0)
@@ -27904,80 +27898,80 @@ class GraphicsPanel(QWidget):
         counts = {key: 0 for key in DATASET_META}
         counts["well_location"] = int(dataset["well_count"]) if "well_count" in dataset.keys() else 0
         summary_lines = [
-            f"宸ュ尯鍚嶇О: {dataset['project_name']}" if "project_name" in dataset.keys() else "宸ュ尯鍚嶇О: -",
-            f"浜曚綅鏁版嵁: {dataset['name']}",
+            f"工区名称: {dataset['project_name']}" if "project_name" in dataset.keys() else "工区名称: -",
+            f"井位数据: {dataset['name']}",
             f"浜曟暟: {int(dataset['well_count']) if 'well_count' in dataset.keys() else 0}",
-            "浜曚綅淇℃伅涓嶅啀鍗曠嫭鏄剧ず涓哄浘褰㈤〉闈紝璇峰湪鍦伴渿骞抽潰鍥句腑鏌ョ湅鍝嶅簲浜曢珮浜€?,
+            "井位信息不再单独显示为图形页面，请在地震平面图中查看响应井高亮。",
         ]
         self._show_graph_page(self.overview_page)
-        self.overview_page.update_view(f"浜曚綅鏁版嵁: {dataset['name']}", counts, summary_lines)
+        self.overview_page.update_view(f"井位数据: {dataset['name']}", counts, summary_lines)
 
     def _show_stratigraphy_dataset_overview(self, dataset: sqlite3.Row) -> None:
         counts = {key: 0 for key in DATASET_META}
         counts["stratigraphy"] = int(dataset["layer_count"]) if "layer_count" in dataset.keys() else 0
         summary_lines = [
-            f"宸ュ尯鍚嶇О: {dataset['project_name']}" if "project_name" in dataset.keys() else "宸ュ尯鍚嶇О: -",
+            f"工区名称: {dataset['project_name']}" if "project_name" in dataset.keys() else "工区名称: -",
             f"{STRATIGRAPHY_LABEL}: {dataset['name']}",
             f"浜曟暟: {int(dataset['well_count']) if 'well_count' in dataset.keys() else 0}",
-            f"鍒嗗眰璁板綍: {int(dataset['layer_count']) if 'layer_count' in dataset.keys() else 0}",
-            f"娴嬫繁鑼冨洿: {float(dataset['top_depth_min']) if 'top_depth_min' in dataset.keys() else 0.0:.2f} - {float(dataset['bottom_depth_max']) if 'bottom_depth_max' in dataset.keys() else 0.0:.2f} m",
+            f"分层记录: {int(dataset['layer_count']) if 'layer_count' in dataset.keys() else 0}",
+            f"测深范围: {float(dataset['top_depth_min']) if 'top_depth_min' in dataset.keys() else 0.0:.2f} - {float(dataset['bottom_depth_max']) if 'bottom_depth_max' in dataset.keys() else 0.0:.2f} m",
             "",
-            "褰撳墠鍏堜互缁熻鏂瑰紡灞曠ず瀵煎叆缁撴灉锛屽悗缁彲鍦ㄦ鍩虹涓婃墿灞曚簳鍒嗗眰瀵规瘮涓庢煴鐘舵樉绀恒€?,
+            "当前先以统计方式展示导入结果，后续可在此基础上扩展井分层对比与柱状显示。",
         ]
         self._show_graph_page(self.overview_page)
         self.overview_page.update_view(f"{STRATIGRAPHY_LABEL}: {dataset['name']}", counts, summary_lines)
 
     def show_workspace_overview(self, counts: dict, summary_lines: list[str]) -> None:
         self._show_graph_page(self.overview_page)
-        self.overview_page.update_view("宸ヤ綔鍖烘暟鎹垎甯?, counts, summary_lines)
+        self.overview_page.update_view("工作区数据分布", counts, summary_lines)
 
     def show_project_overview(self, project: sqlite3.Row, counts: dict) -> None:
         summary = [
-            f"宸ュ尯鍚嶇О: {project['name']}",
+            f"工区名称: {project['name']}",
             f"鎵€灞炲尯鍩? {project['area'] or '-'}",
-            f"鍒涘缓鏃ユ湡: {project['created_at']}",
-            f"璇存槑: {project['description'] or '-'}",
+            f"创建日期: {project['created_at']}",
+            f"说明: {project['description'] or '-'}",
             "",
-            "褰撳墠宸ュ尯鏁版嵁缁熻:",
+            "当前工区数据统计:",
         ]
         for dataset_type, meta in DATASET_META.items():
             unit = _dataset_count_unit(dataset_type)
             summary.append(f"- {meta['label']}: {counts.get(dataset_type, 0)} {unit}")
 
         self._show_graph_page(self.overview_page)
-        self.overview_page.update_view(f"宸ュ尯姒傝: {project['name']}", counts, summary)
+        self.overview_page.update_view(f"工区姒傝: {project['name']}", counts, summary)
 
     def show_project_database_overview(self, project: sqlite3.Row, counts: dict) -> None:
         summary = [
-            f"宸ュ尯鍚嶇О: {project['name']}",
+            f"工区名称: {project['name']}",
             f"鎵€灞炲尯鍩? {project['area'] or '-'}",
-            f"鍒涘缓鏃ユ湡: {project['created_at']}",
-            f"璇存槑: {project['description'] or '-'}",
+            f"创建日期: {project['created_at']}",
+            f"说明: {project['description'] or '-'}",
             "",
-            "褰撳墠宸ュ尯鏁版嵁缁熻:",
+            "当前工区数据统计:",
         ]
         for dataset_type, meta in DATASET_META.items():
             unit = _dataset_count_unit(dataset_type)
             summary.append(f"- {meta['label']}: {counts.get(dataset_type, 0)} {unit}")
 
-        self.workspace_overview.update_view(f"鏁版嵁搴撴瑙? {project['name']}", counts, summary)
+        self.workspace_overview.update_view(f"数据库概览 {project['name']}", counts, summary)
         self.stack_tabs.setCurrentWidget(self.workspace_overview)
 
-    def show_loading_message(self, title: str, message: str, tab_title: str = "鍥惧舰鏄剧ず") -> None:
+    def show_loading_message(self, title: str, message: str, tab_title: str = "图形显示") -> None:
         self.placeholder_page.set_content(str(title), str(message))
         self._show_graph_page(self.placeholder_page, tab_title)
 
     def show_dataset_loading(self, dataset_type: str, dataset_name: str) -> None:
-        dataset_label = DATASET_META.get(str(dataset_type), {}).get("label", "鏁版嵁")
+        dataset_label = DATASET_META.get(str(dataset_type), {}).get("label", "数据")
         self.show_loading_message(
-            f"姝ｅ湪鍔犺浇{dataset_label}",
-            f"{dataset_name}\n鍚庡彴姝ｅ湪璇诲彇鍜屽噯澶囨樉绀烘暟鎹紝鍓嶇绐楀彛浼氫繚鎸佸彲鍝嶅簲銆?,
+            f"正在加载{dataset_label}",
+            f"{dataset_name}\n后台正在读取和准备显示数据，前端窗口会保持可响应。",
         )
 
     def show_dataset_error(self, dataset_type: str, dataset_name: str, message: str) -> None:
-        dataset_label = DATASET_META.get(str(dataset_type), {}).get("label", "鏁版嵁")
+        dataset_label = DATASET_META.get(str(dataset_type), {}).get("label", "数据")
         self.show_loading_message(
-            f"{dataset_label}鍔犺浇澶辫触",
+            f"{dataset_label}加载失败",
             f"{dataset_name}\n{message}",
         )
 
@@ -27996,7 +27990,7 @@ class GraphicsPanel(QWidget):
             self._show_well_location_dataset_overview(dataset)
         elif dataset_type == "stratigraphy":
             self.stratigraphy_page.update_view(dataset)
-            self._show_graph_page(self.stratigraphy_page, f"{STRATIGRAPHY_LABEL}瀵规瘮")
+            self._show_graph_page(self.stratigraphy_page, f"{STRATIGRAPHY_LABEL}对比")
         elif dataset_type == "well_trajectory":
             self.well_trajectory_page.update_view(dataset)
             self._show_graph_page(self.well_trajectory_page)
@@ -28037,13 +28031,13 @@ class GraphicsPanel(QWidget):
             self.property_table.setItem(row_index, 1, QTableWidgetItem(str(value)))
 
     def update_workspace_tab(self, counts: dict, summary_lines: list[str]) -> None:
-        self.workspace_overview.update_view("鏁版嵁搴撴瑙?, counts, summary_lines)
+        self.workspace_overview.update_view("数据库概览", counts, summary_lines)
 
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("鍦扮悆鐗╃悊鍦伴渿鏁版嵁鏌ョ湅鍙婅В閲婄郴缁?)
+        self.setWindowTitle("地球物理地震数据查看及解释系统")
         self.resize(1560, 920)
 
         base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -28193,14 +28187,14 @@ class MainWindow(QMainWindow):
         left_panel = QWidget()
         left_layout = QVBoxLayout(left_panel)
 
-        data_group = QGroupBox("鏁版嵁璧勬簮鏍?)
+        data_group = QGroupBox("数据资源树")
         data_layout = QVBoxLayout(data_group)
         self.tree_filter_edit = QLineEdit()
         self.tree_filter_edit.setClearButtonEnabled(True)
         self.tree_filter_edit.setPlaceholderText("Filter resources...")
         data_layout.addWidget(self.tree_filter_edit)
         self.tree_widget = ResourceTreeWidget()
-        self.tree_widget.setHeaderLabels(["鏁版嵁瀵硅薄", "鏁伴噺/璇存槑"])
+        self.tree_widget.setHeaderLabels(["数据对象", "数量/说明"])
         self.tree_widget.setColumnWidth(0, 260)
         self.tree_widget.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.tree_widget.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -28216,9 +28210,9 @@ class MainWindow(QMainWindow):
         self.tree_widget.viewport().installEventFilter(self)
         data_layout.addWidget(self.tree_widget, 1)
         button_row = QHBoxLayout()
-        self.refresh_btn = QPushButton("鍒锋柊鏍?)
+        self.refresh_btn = QPushButton("刷新树")
         self.refresh_btn.clicked.connect(self.refresh_tree)
-        self.seed_btn = QPushButton("娣诲姞婕旂ず宸ュ尯")
+        self.seed_btn = QPushButton("添加演示工区")
         self.seed_btn.clicked.connect(self.create_demo_project)
         button_row.addWidget(self.refresh_btn)
         button_row.addWidget(self.seed_btn)
@@ -28235,7 +28229,7 @@ class MainWindow(QMainWindow):
 
         status_bar = QStatusBar()
         self.setStatusBar(status_bar)
-        self.statusBar().showMessage(f"鏁版嵁搴? {self.db_path}")
+        self.statusBar().showMessage(f"数据库 {self.db_path}")
 
     # Shell/controller bridge methods remain on MainWindow while behavior migrates outward.
     def show_status(self, message: str) -> None:
@@ -28508,8 +28502,8 @@ class MainWindow(QMainWindow):
         if window_class is None:
             QMessageBox.critical(
                 self,
-                "鎵撳紑澶辫触",
-                "娴嬩簳宀╃浉棰勬祴妯″潡鍔犺浇澶辫触锛歕n" + (str(import_error) if import_error is not None else "鏈煡閿欒"),
+                "鎵撳紑失败",
+                "测井宀╃浉棰勬祴模块加载失败锛歕n" + (str(import_error) if import_error is not None else "未知错误"),
             )
             return None
 
@@ -28522,41 +28516,41 @@ class MainWindow(QMainWindow):
         return self._well_lithology_prediction_window
 
     def _build_menu(self) -> None:
-        file_menu = self.menuBar().addMenu("鏂囦欢")
-        data_menu = self.menuBar().addMenu("鏁版嵁绠＄悊")
-        interpret_menu = self.menuBar().addMenu("瑙ｉ噴鍒嗘瀽")
-        well_analysis_menu = self.menuBar().addMenu("娴嬩簳鍒嗘瀽")
-        window_menu = self.menuBar().addMenu("绐楀彛")
+        file_menu = self.menuBar().addMenu("文件")
+        data_menu = self.menuBar().addMenu("数据管理")
+        interpret_menu = self.menuBar().addMenu("解释分析")
+        well_analysis_menu = self.menuBar().addMenu("测井分析")
+        window_menu = self.menuBar().addMenu("窗口")
         help_menu = self.menuBar().addMenu("甯姪")
 
-        self.action_new_project = QAction("鏂板缓宸ュ尯", self)
+        self.action_new_project = QAction("新建工区", self)
         self.action_new_project.triggered.connect(self.create_project)
         file_menu.addAction(self.action_new_project)
 
-        self.action_open_project = QAction("鎵撳紑宸ュ尯", self)
+        self.action_open_project = QAction("打开工区", self)
         self.action_open_project.triggered.connect(self.open_project)
         file_menu.addAction(self.action_open_project)
 
-        self.action_manage_projects = QAction("宸ュ尯绠＄悊", self)
+        self.action_manage_projects = QAction("工区管理", self)
         self.action_manage_projects.triggered.connect(self.manage_projects)
         file_menu.addAction(self.action_manage_projects)
 
-        self.action_open_db = QAction("鎵撳紑鏁版嵁搴撶洰褰?, self)
+        self.action_open_db = QAction("打开数据库目录", self)
         self.action_open_db.triggered.connect(self.show_database_location)
         file_menu.addSeparator()
         file_menu.addAction(self.action_open_db)
 
-        self.action_import_seismic = QAction("瀵煎叆鍦伴渿浣撴暟鎹?, self)
+        self.action_import_seismic = QAction("导入地震体数据", self)
         self.action_import_seismic.triggered.connect(lambda: self.add_dataset("seismic"))
-        self.action_import_well_locations = QAction("瀵煎叆浜曚綅淇℃伅", self)
+        self.action_import_well_locations = QAction("导入井位信息", self)
         self.action_import_well_locations.triggered.connect(lambda: self.add_dataset("well_location"))
-        self.action_import_well_trajectories = QAction("瀵煎叆浜曡建杩?, self)
+        self.action_import_well_trajectories = QAction("导入井轨迹", self)
         self.action_import_well_trajectories.triggered.connect(lambda: self.add_dataset("well_trajectory"))
-        self.action_import_logs = QAction("瀵煎叆娴嬩簳鏁版嵁", self)
+        self.action_import_logs = QAction("导入测井数据", self)
         self.action_import_logs.triggered.connect(lambda: self.add_dataset("well_log"))
-        self.action_import_stratigraphy = QAction(f"瀵煎叆{STRATIGRAPHY_LABEL}", self)
+        self.action_import_stratigraphy = QAction(f"导入{STRATIGRAPHY_LABEL}", self)
         self.action_import_stratigraphy.triggered.connect(lambda: self.add_dataset("stratigraphy"))
-        self.action_import_production = QAction("瀵煎叆鐢熶骇鏁版嵁", self)
+        self.action_import_production = QAction("导入生产数据", self)
         self.action_import_production.triggered.connect(lambda: self.add_dataset("production"))
         self.action_import_horizon = QAction(SEISMIC_HORIZON_IMPORT_ACTION_TEXT, self)
         self.action_import_horizon.triggered.connect(lambda: self.add_dataset("horizon"))
@@ -28571,7 +28565,7 @@ class MainWindow(QMainWindow):
         ):
             data_menu.addAction(action)
 
-        self.action_browse_seismic = QAction("鍦伴渿浣撴祻瑙?, self)
+        self.action_browse_seismic = QAction("地震体浏览", self)
         self.action_browse_seismic.triggered.connect(
             lambda: self._ensure_project_seismic_view(int(self.current_project_id))
             if self.current_project_id is not None
@@ -28579,42 +28573,42 @@ class MainWindow(QMainWindow):
         )
         interpret_menu.addAction(self.action_browse_seismic)
 
-        self.action_synthetic_record = QAction("鍚堟垚璁板綍", self)
+        self.action_synthetic_record = QAction("合成记录", self)
         self.action_synthetic_record.triggered.connect(self.open_synthetic_record_window)
         interpret_menu.addAction(self.action_synthetic_record)
 
-        self.action_well_lithology_prediction = QAction("娴嬩簳宀╃浉棰勬祴", self)
+        self.action_well_lithology_prediction = QAction("测井岩相预测", self)
         self.action_well_lithology_prediction.triggered.connect(self.open_well_lithology_prediction_window)
         well_analysis_menu.addAction(self.action_well_lithology_prediction)
 
-        self.wavelet_extraction_menu = interpret_menu.addMenu("鍦伴渿瀛愭尝鎻愬彇")
-        self.wavelet_statistical_menu = self.wavelet_extraction_menu.addMenu("鍦伴渿缁熻娉?)
-        self.action_wavelet_stat_autocorr = QAction("鑷浉鍏虫硶", self)
+        self.wavelet_extraction_menu = interpret_menu.addMenu("地震子波提取")
+        self.wavelet_statistical_menu = self.wavelet_extraction_menu.addMenu("地震统计法")
+        self.action_wavelet_stat_autocorr = QAction("自相关法", self)
         self.action_wavelet_stat_autocorr.triggered.connect(
             lambda: self.open_wavelet_extraction_dialog("stat_autocorr")
         )
         self.wavelet_statistical_menu.addAction(self.action_wavelet_stat_autocorr)
 
-        self.action_wavelet_stat_spectrum = QAction("鎸箙璋卞尮閰嶆硶", self)
+        self.action_wavelet_stat_spectrum = QAction("振幅谱匹配法", self)
         self.action_wavelet_stat_spectrum.triggered.connect(
             lambda: self.open_wavelet_extraction_dialog("stat_spectrum_match")
         )
         self.wavelet_statistical_menu.addAction(self.action_wavelet_stat_spectrum)
 
-        self.action_wavelet_well_joint = QAction("浜曢渿鑱斿悎纭畾娉?, self)
+        self.action_wavelet_well_joint = QAction("井震联合确定法", self)
         self.action_wavelet_well_joint.triggered.connect(
             lambda: self.open_wavelet_extraction_dialog("well_seismic_joint")
         )
         self.wavelet_extraction_menu.addAction(self.action_wavelet_well_joint)
 
-        self.action_track_horizon = QAction("灞備綅杩借釜", self)
+        self.action_track_horizon = QAction("层位追踪", self)
         interpret_menu.addAction(self.action_track_horizon)
 
-        window_menu.addAction("閲嶇疆甯冨眬", self.reset_layout)
-        help_menu.addAction("鍏充簬", self.show_about)
+        window_menu.addAction("重置甯冨眬", self.reset_layout)
+        help_menu.addAction("关于", self.show_about)
 
     def _build_toolbar(self) -> None:
-        toolbar = QToolBar("涓诲伐鍏锋爮")
+        toolbar = QToolBar("主工具栏")
         toolbar.setIconSize(QSize(18, 18))
         self.addToolBar(toolbar)
         toolbar.addAction(self.action_new_project)
@@ -28628,7 +28622,7 @@ class MainWindow(QMainWindow):
         toolbar.addAction(self.action_import_production)
         toolbar.addAction(self.action_import_horizon)
         toolbar.addSeparator()
-        refresh_action = QAction("鍒锋柊", self)
+        refresh_action = QAction("刷新", self)
         refresh_action.triggered.connect(self.refresh_tree)
         toolbar.addAction(refresh_action)
 
@@ -28637,20 +28631,20 @@ class MainWindow(QMainWindow):
         if project is not None:
             counts = self.db.get_project_dataset_counts(project["id"])
             summary_lines = [
-                f"褰撳墠宸ュ尯: {project['name']}",
+                f"当前工区: {project['name']}",
                 f"鎵€灞炲尯鍩? {project['area'] or '-'}",
-                f"鏁版嵁搴撹矾寰? {self.db_path}",
-                f"{DATASET_META['seismic']['label']}: {counts['seismic']} 涓?,
-                f"{DATASET_META['seismic_slice']['label']}: {counts['seismic_slice']} 涓?,
-                f"浜曚綅淇℃伅: {counts['well_location']} 鍙ｄ簳",
-                f"浜曡建杩? {counts['well_trajectory']} 鏉¤建杩?,
-                f"娴嬩簳鏁版嵁: {counts['well_log']} 涓?,
-                f"鐢熶骇鏁版嵁: {counts['production']} 涓?,
-                f"{STRATIGRAPHY_LABEL}: {counts['stratigraphy']} 灞?,
-                f"{SEISMIC_HORIZON_LABEL}: {counts['horizon']} 涓?,
+                f"数据库路径 {self.db_path}",
+                f"{DATASET_META['seismic']['label']}: {counts['seismic']} 个",
+                f"{DATASET_META['seismic_slice']['label']}: {counts['seismic_slice']} 个",
+                f"井位信息: {counts['well_location']} 口井",
+                f"井轨迹: {counts['well_trajectory']} 条轨迹",
+                f"测井数据: {counts['well_log']} 个",
+                f"生产数据: {counts['production']} 个",
+                f"{STRATIGRAPHY_LABEL}: {counts['stratigraphy']} 层",
+                f"{SEISMIC_HORIZON_LABEL}: {counts['horizon']} 个",
                 "",
-                "褰撳墠鎿嶄綔榛樿浣滅敤浜庢宸ュ尯銆?,
-                "濡傞渶鍒囨崲宸ュ尯锛岃浣跨敤鈥滄枃浠?-> 鎵撳紑宸ュ尯鈥濄€?,
+                "当前操作默认作用于此工区。",
+                "如需切换工区，请使用“文件 -> 打开工区”。",
             ]
             self.graphics_panel.show_project_overview(project, counts)
             self.graphics_panel.update_workspace_tab(counts, summary_lines)
@@ -28658,18 +28652,18 @@ class MainWindow(QMainWindow):
 
         counts = self.db.get_workspace_counts()
         summary_lines = [
-            f"鏁版嵁搴撹矾寰? {self.db_path}",
-            f"宸ュ尯鏁伴噺: {counts['projects']}",
-            f"{DATASET_META['seismic']['label']}: {counts['seismic']} 涓?,
-            f"{DATASET_META['seismic_slice']['label']}: {counts['seismic_slice']} 涓?,
-            f"浜曚綅淇℃伅: {counts['well_location']} 鍙ｄ簳",
-            f"浜曡建杩? {counts['well_trajectory']} 鏉¤建杩?,
-            f"娴嬩簳鏁版嵁: {counts['well_log']} 涓?,
-            f"鐢熶骇鏁版嵁: {counts['production']} 涓?,
-            f"{STRATIGRAPHY_LABEL}: {counts['stratigraphy']} 灞?,
-            f"{SEISMIC_HORIZON_LABEL}: {counts['horizon']} 涓?,
+            f"数据库路径 {self.db_path}",
+            f"工区数量: {counts['projects']}",
+            f"{DATASET_META['seismic']['label']}: {counts['seismic']} 个",
+            f"{DATASET_META['seismic_slice']['label']}: {counts['seismic_slice']} 个",
+            f"井位信息: {counts['well_location']} 口井",
+            f"井轨迹: {counts['well_trajectory']} 条轨迹",
+            f"测井数据: {counts['well_log']} 个",
+            f"生产数据: {counts['production']} 个",
+            f"{STRATIGRAPHY_LABEL}: {counts['stratigraphy']} 层",
+            f"{SEISMIC_HORIZON_LABEL}: {counts['horizon']} 个",
             "",
-            "璇峰厛鏂板缓宸ュ尯锛屾垨閫氳繃鈥滄枃浠?-> 鎵撳紑宸ュ尯鈥濆垏鎹㈠伐鍖恒€?,
+            "请先新建工区，或通过“文件 -> 打开工区”切换工区。",
         ]
         dataset_counts = {key: counts[key] for key in DATASET_META}
         self.graphics_panel.show_workspace_overview(dataset_counts, summary_lines)
@@ -29041,7 +29035,7 @@ class MainWindow(QMainWindow):
                 continue
         dataset_name = str(getattr(render_state, "section_color_dataset_name", "") or "")
         self.statusBar().showMessage(
-            f"宸叉洿鏂板墫闈㈡樉绀哄弬鏁? {dataset_name or int(project_id)}"
+            f"已更新剖面显示参数: {dataset_name or int(project_id)}"
         )
         return
         self.statusBar().showMessage(
@@ -29106,7 +29100,7 @@ class MainWindow(QMainWindow):
         self._rebuild_resource_data_model_from_tree()
         if self._display_task_coordinator is not None:
             self._display_task_coordinator.invalidate_visibility_cache()
-        self.statusBar().showMessage(f"宸插簲鐢ㄤ簳灞炴€ц缃紝鍏?{len(target_wells)} 鍙ｄ簳")
+        self.statusBar().showMessage(f"已应用井属性设置，共 {len(target_wells)} 口井")
 
     def _open_well_property_dialog(self, well_payload: dict) -> None:
         project_id = _safe_int(well_payload.get("project_id"))
@@ -29168,7 +29162,7 @@ class MainWindow(QMainWindow):
 
         dataset = self.db.get_dataset("horizon", int(dataset_id))
         if dataset is None:
-            QMessageBox.warning(self, "鎻愮ず", "褰撳墠灞備綅涓嶅瓨鍦紝鍒楄〃灏嗗埛鏂般€?)
+            QMessageBox.warning(self, "提示", "当前层位不存在，列表将刷新。")
             self.refresh_tree()
             return
 
@@ -29243,7 +29237,7 @@ class MainWindow(QMainWindow):
 
         dataset = self.db.get_dataset("seismic_slice", int(dataset_id))
         if dataset is None:
-            QMessageBox.warning(self, "鎻愮ず", "褰撳墠鍦伴渿鍒囩墖涓嶅瓨鍦紝鍒楄〃灏嗗埛鏂般€?)
+            QMessageBox.warning(self, "提示", "当前地震切片不存在，列表将刷新。")
             self.refresh_tree()
             return
 
@@ -29251,7 +29245,7 @@ class MainWindow(QMainWindow):
         preview_payload = self._cached_dataset_preview("seismic_slice", dataset_payload)
         if not isinstance(preview_payload, dict):
             self._start_dataset_preview_prefetch("seismic_slice", dataset_payload)
-            QMessageBox.information(self, "鎻愮ず", "鍦伴渿鍒囩墖棰勮姝ｅ湪鍚庡彴鍑嗗锛岃绋嶅悗鍐嶆墦寮€鏄剧ず璁剧疆銆?)
+            QMessageBox.information(self, "提示", "地震切片预览正在后台准备，请稍后再打开显示设置。")
             return
 
         dialog = SectionColorDialog(
@@ -29260,7 +29254,7 @@ class MainWindow(QMainWindow):
                 preview_payload.get("display_settings"),
                 preview_payload,
             ),
-            f"鍒囩墖鏄剧ず璁剧疆 - {dataset_payload.get('name', '-')}",
+            f"切片显示设置 - {dataset_payload.get('name', '-')}",
             self,
         )
         dialog.settingsApplied.connect(
@@ -29277,25 +29271,25 @@ class MainWindow(QMainWindow):
 
         if not self._reorder_project_seismic_slice_datasets(int(project_id), int(dataset_id), move_mode):
             mode_labels = {
-                "up": "褰撳墠鍒囩墖宸茬粡鍦ㄦ渶涓婇潰",
-                "down": "褰撳墠鍒囩墖宸茬粡鍦ㄦ渶涓嬮潰",
-                "top": "褰撳墠鍒囩墖宸茬粡缃《",
-                "bottom": "褰撳墠鍒囩墖宸茬粡缃簳",
+                "up": "当前切片已经在最上面",
+                "down": "当前切片已经在最下面",
+                "top": "当前切片已经置顶",
+                "bottom": "当前切片已经置底",
             }
-            self.statusBar().showMessage(mode_labels.get(str(move_mode or "").strip().lower(), "鍒囩墖椤哄簭鏈彂鐢熷彉鍖?))
+            self.statusBar().showMessage(mode_labels.get(str(move_mode or "").strip().lower(), "切片顺序未发生变化"))
             return
 
         self.refresh_tree()
         self._select_tree_dataset_item(int(project_id), "seismic_slice", int(dataset_id))
         self._apply_visible_wells_to_seismic_page()
         mode_labels = {
-            "up": "涓婄Щ",
-            "down": "涓嬬Щ",
-            "top": "缃《",
-            "bottom": "缃簳",
+            "up": "上移",
+            "down": "下移",
+            "top": "置顶",
+            "bottom": "置底",
         }
         self.statusBar().showMessage(
-            f"宸茶皟鏁村湴闇囧垏鐗囬『搴? {payload.get('name', '-')} / {mode_labels.get(str(move_mode or '').strip().lower(), '鏇存柊')}"
+            f"已调整地震切片顺序: {payload.get('name', '-')} / {mode_labels.get(str(move_mode or '').strip().lower(), '更新')}"
         )
 
     def _build_seismic_slice_horizon_options(self, seismic_dataset: sqlite3.Row | dict) -> list[dict]:
@@ -29310,11 +29304,11 @@ class MainWindow(QMainWindow):
             notes_payload = _parse_notes_json(_payload_get(dataset, "notes", ""))
             linked_dataset_id = _safe_int(notes_payload.get("seismic_dataset_id"))
             if linked_dataset_id is None:
-                detail = "鏈粦瀹氬湴闇囦綋"
+                detail = "未绑定地震体"
             elif source_dataset_id is not None and int(linked_dataset_id) == int(source_dataset_id):
-                detail = "宸茬粦瀹氬綋鍓嶅湴闇囦綋"
+                detail = "已绑定当前地震体"
             else:
-                detail = f"缁戝畾鍦伴渿浣揑D={int(linked_dataset_id)}"
+                detail = f"绑定地震体ID={int(linked_dataset_id)}"
             options.append(
                 {
                     "dataset_id": int(dataset["id"]),
@@ -29333,7 +29327,7 @@ class MainWindow(QMainWindow):
 
         dataset = self.db.get_dataset("seismic", int(dataset_id))
         if dataset is None:
-            QMessageBox.warning(self, "鎻愮ず", "褰撳墠鍦伴渿浣撲笉瀛樺湪锛屽垪琛ㄥ皢鍒锋柊銆?)
+            QMessageBox.warning(self, "提示", "当前地震体不存在，列表将刷新。")
             self.refresh_tree()
             return
 
@@ -29352,14 +29346,14 @@ class MainWindow(QMainWindow):
                 project_id=project_id,
                 request=request,
             ),
-            "鍦伴渿鍒囩墖鎻愬彇杩涘害",
-            "姝ｅ湪鍑嗗鎻愬彇鍦伴渿鍒囩墖...",
+            "地震切片提取进度",
+            "正在准备提取地震切片...",
             self._on_seismic_slice_extraction_finished,
             self._on_seismic_slice_extraction_failed,
         )
 
     def _on_seismic_slice_extraction_finished(self, result: dict) -> None:
-        self._close_import_progress_dialog("鎻愬彇瀹屾垚", 100)
+        self._close_import_progress_dialog("提取完成", 100)
         project_id = int(result.get("project_id", 0))
         dataset_ids = [
             int(dataset_id)
@@ -29385,15 +29379,15 @@ class MainWindow(QMainWindow):
         if generated_count <= 1:
             self.statusBar().showMessage(f"宸茬敓鎴愬湴闇囧垏鐗? {result.get('name', '-')}")
         else:
-            self.statusBar().showMessage(f"宸叉壒閲忕敓鎴?{generated_count} 寮犲湴闇囧垏鐗?)
+            self.statusBar().showMessage(f"已批量生成 {generated_count} 张地震切片")
 
     def _on_seismic_slice_extraction_failed(self, message: str) -> None:
         self._close_import_progress_dialog()
-        QMessageBox.critical(self, "鍦伴渿鍒囩墖鎻愬彇澶辫触", str(message or "鏈煡閿欒"))
+        QMessageBox.critical(self, "地震切片提取失败", str(message or "未知错误"))
 
     def _show_plan_well_context_menu(self, well_payload: dict, global_pos) -> None:
         menu = QMenu(self)
-        property_action = menu.addAction("浜曞睘鎬ц缃?)
+        property_action = menu.addAction("井属性设置")
         selected_action = menu.exec(global_pos)
         if selected_action is property_action:
             self._open_well_property_dialog(well_payload)
@@ -29491,7 +29485,7 @@ class MainWindow(QMainWindow):
             return _well_tree_count_text(int(dataset_count), log_dataset_count)
         text = f"{int(dataset_count)} {_dataset_count_unit(dataset_type)}"
         if dataset_type == "horizon" and self._horizon_load_thread is not None and self._horizon_load_project_id == int(project_id):
-            return "鍚庡彴缂撳瓨涓?.."
+            return "后台缓存中..."
         return text
 
     def _tree_category_loading_text(
@@ -29505,12 +29499,12 @@ class MainWindow(QMainWindow):
         if total_count <= 0:
             return base_text
         if loaded_count <= 0:
-            return f"姝ｅ湪鍔犺浇 0/{int(total_count)}"
+            return f"正在加载 0/{int(total_count)}"
         if loaded_count >= total_count:
             return base_text
-        return f"宸插姞杞?{int(loaded_count)}/{int(total_count)}"
+        return f"已加载?{int(loaded_count)}/{int(total_count)}"
 
-    def _set_tree_category_placeholder(self, category_item: ResourceTreeItem, message: str, detail: str = "鍚庡彴鍔犺浇") -> None:
+    def _set_tree_category_placeholder(self, category_item: ResourceTreeItem, message: str, detail: str = "后台加载") -> None:
         was_refreshing = self._tree_refreshing
         were_signals_blocked = self.tree_widget.signalsBlocked()
         if not were_signals_blocked:
@@ -29535,11 +29529,11 @@ class MainWindow(QMainWindow):
     ) -> ResourceTreeItem:
         dataset_id = int(dataset["id"] if isinstance(dataset, sqlite3.Row) else dataset.get("id"))
         if dataset_type == "well_location":
-            extra = f"{int(dataset['well_count'])} 鍙ｄ簳"
+            extra = f"{int(dataset['well_count'])} 口井"
         elif dataset_type == "well_trajectory":
-            extra = f"{int(dataset['well_count'])} 鏉¤建杩?/ {int(dataset['point_count'])} 鐐?
+            extra = f"{int(dataset['well_count'])} 条轨迹 / {int(dataset['point_count'])} 点"
         elif dataset_type == "stratigraphy":
-            extra = f"{int(dataset['well_count'])} 浜?/ {int(dataset['layer_count'])} 灞?
+            extra = f"{int(dataset['well_count'])} 口井 / {int(dataset['layer_count'])} 层"
         elif dataset_type == "seismic_slice":
             horizon_name = str(dataset["horizon_name"] or "").strip()
             offset_ms = float(_safe_float(dataset["offset_ms"]) or 0.0)
@@ -29598,14 +29592,14 @@ class MainWindow(QMainWindow):
     ) -> None:
         total_count = len(datasets)
         category_item.setText(1, self._tree_category_loading_text(project_id, dataset_type, 0, total_count))
-        self._set_tree_category_placeholder(category_item, "姝ｅ湪鍔犺浇鍒楄〃...", self._tree_category_loading_text(project_id, dataset_type, 0, total_count))
+        self._set_tree_category_placeholder(category_item, "正在加载列表...", self._tree_category_loading_text(project_id, dataset_type, 0, total_count))
         self._set_category_payload_state(
             category_item,
             children_loaded=False,
             children_loading=True,
             child_count=int(total_count),
         )
-        self.statusBar().showMessage(f"姝ｅ湪鍔犺浇{_tree_dataset_label(dataset_type)}鍒楄〃...")
+        self.statusBar().showMessage(f"正在加载{_tree_dataset_label(dataset_type)}列表...")
         self._pending_tree_category_batches[id(category_item)] = {
             "item": category_item,
             "project_id": int(project_id),
@@ -29688,7 +29682,7 @@ class MainWindow(QMainWindow):
             category_item.setText(1, self._tree_category_count_text(project_id, dataset_type, total_count))
             self._set_category_payload_state(category_item, children_loaded=True, children_loading=False)
             self._rebuild_resource_data_model_from_tree()
-            self.statusBar().showMessage(f"{_tree_dataset_label(dataset_type)}鍒楄〃鍔犺浇瀹屾垚锛屽叡 {int(total_count)} 椤?)
+            self.statusBar().showMessage(f"{_tree_dataset_label(dataset_type)}列表加载完成，共 {int(total_count)} 项")
         if self._pending_tree_category_batches:
             self._tree_category_batch_timer.start(0)
 
@@ -29722,7 +29716,7 @@ class MainWindow(QMainWindow):
                 category_item.setText(1, self._tree_category_count_text(int(project_id), dataset_type, len(tree_wells)))
                 return
             self._set_category_payload_state(category_item, children_loaded=False, children_loading=True)
-            self._set_well_category_placeholder(category_item, "姝ｅ湪鍚庡彴鍔犺浇浜曚綅鍒楄〃...")
+            self._set_well_category_placeholder(category_item, "正在后台加载井位列表...")
             self._start_project_well_load(int(project_id))
             return
 
@@ -29802,7 +29796,7 @@ class MainWindow(QMainWindow):
             self._tree_refreshing = True
         while category_item.childCount() > 0:
             category_item.removeChild(category_item.child(0))
-        placeholder_item = ResourceTreeItem([message, "鍚庡彴鍔犺浇"])
+        placeholder_item = ResourceTreeItem([message, "后台加载"])
         placeholder_item.setData(0, self.tree_item_roles, {"node_type": "placeholder"})
         category_item.addChild(placeholder_item)
         if not was_refreshing:
@@ -29955,8 +29949,8 @@ class MainWindow(QMainWindow):
         for trajectory_entry in trajectory_entries:
             trajectory_item = ResourceTreeItem(
                 [
-                    f"杞ㄨ抗 - {trajectory_entry['dataset_name']}",
-                    f"杞ㄨ抗鐐?{int(trajectory_entry.get('point_count', 0))}",
+                    f"轨迹 - {trajectory_entry['dataset_name']}",
+                    f"轨迹鐐?{int(trajectory_entry.get('point_count', 0))}",
                 ]
             )
             trajectory_item.setData(
@@ -30024,7 +30018,7 @@ class MainWindow(QMainWindow):
         child_items: list[ResourceTreeItem] = []
 
         category_item.setText(1, _well_tree_count_text(len(tree_wells), total_log_count))
-        select_all_item = ResourceTreeItem(["鍏ㄩ€夋樉绀?, "宸查€夋嫨 0/0"])
+        select_all_item = ResourceTreeItem(["全选显示", "已选择 0/0"])
         select_all_item.setFlags(
             select_all_item.flags()
             | Qt.ItemFlag.ItemIsUserCheckable
@@ -30051,9 +30045,9 @@ class MainWindow(QMainWindow):
             summary_parts = [f"{well['dataset_name']}  X={well['x']:.1f}  Y={well['y']:.1f}"]
             if trajectory_entries:
                 total_points = sum(int(entry.get("point_count", 0)) for entry in trajectory_entries)
-                summary_parts.append(f"杞ㄨ抗={len(trajectory_entries)}  鐐规暟={total_points}")
+                summary_parts.append(f"轨迹={len(trajectory_entries)}  点数={total_points}")
             if curve_count:
-                summary_parts.append(f"鏇茬嚎={curve_count}")
+                summary_parts.append(f"曲线={curve_count}")
             child_item = ResourceTreeItem(
                 [
                     well["well_name"],
@@ -30092,7 +30086,7 @@ class MainWindow(QMainWindow):
             if outside_survey:
                 outside_bg = QColor("#7DFF7A")
                 outside_fg = QColor("#000000")
-                outside_tip = "璇ヤ簳浣嶄簬宸ュ尯娴嬬綉澶?
+                outside_tip = "该井位于工区测网外"
                 for column in range(2):
                     child_item.setBackground(column, outside_bg)
                     child_item.setForeground(column, outside_fg)
@@ -30112,14 +30106,14 @@ class MainWindow(QMainWindow):
         project_id = int(project_id)
         if self._well_load_thread is not None:
             if self._well_load_project_id == project_id:
-                self.statusBar().showMessage(f"浜曚綅淇℃伅姝ｅ湪鍚庡彴鍔犺浇: 宸ュ尯 {project_id}")
+                self.statusBar().showMessage(f"井位信息正在后台加载: 工区 {project_id}")
                 return
-            self.statusBar().showMessage("宸叉湁浜曚綅淇℃伅鍔犺浇浠诲姟姝ｅ湪鎵ц锛岃绋嶅€欍€?)
+            self.statusBar().showMessage("已有井位信息加载任务正在执行，请稍候。")
             return
 
         category_item = self._find_tree_category_item(project_id, "well_location")
         if category_item is not None:
-            self._set_well_category_placeholder(category_item, "姝ｅ湪鍚庡彴鍔犺浇浜曚綅鍒楄〃...")
+            self._set_well_category_placeholder(category_item, "正在后台加载井位列表...")
 
         self._well_load_project_id = project_id
         self._well_load_worker = ProjectWellLoadWorker(self.db_path, project_id)
@@ -30135,7 +30129,7 @@ class MainWindow(QMainWindow):
         self._well_load_thread.finished.connect(self._cleanup_project_well_load_thread)
         self._well_load_thread.start()
 
-        self.statusBar().showMessage("浜曚綅淇℃伅姝ｅ湪鍚庡彴鍔犺浇...")
+        self.statusBar().showMessage("井位信息正在后台加载...")
 
     def _on_project_well_load_progress(self, value: int, message: str) -> None:
         project_id = self._well_load_project_id
@@ -30143,8 +30137,8 @@ class MainWindow(QMainWindow):
             return
         category_item = self._find_tree_category_item(project_id, "well_location")
         if category_item is not None:
-            category_item.setText(1, f"鍔犺浇涓?{int(max(0, min(100, value)))}%")
-            category_item.setText(1, f"鍔犺浇涓?{int(max(0, min(100, value)))}%")
+            category_item.setText(1, f"加载中 {int(max(0, min(100, value)))}%")
+            category_item.setText(1, f"加载中 {int(max(0, min(100, value)))}%")
             if category_item.childCount() > 0:
                 first_child = category_item.child(0)
                 payload = first_child.data(0, self.tree_item_roles) or {}
@@ -30203,22 +30197,22 @@ class MainWindow(QMainWindow):
             )
 
         self._apply_visible_wells_to_seismic_page()
-        self.statusBar().showMessage(f"浜曚綅淇℃伅鍔犺浇瀹屾垚锛屽叡 {len(wells)} 鍙ｄ簳")
+        self.statusBar().showMessage(f"井位信息加载完成，共 {len(wells)} 口井")
 
     def _on_project_well_load_failed(self, message: str) -> None:
         project_id = self._well_load_project_id
         if project_id is not None:
             category_item = self._find_tree_category_item(project_id, "well_location")
             if category_item is not None:
-                self._set_well_category_placeholder(category_item, "浜曚綅鍔犺浇澶辫触锛岃閲嶆柊鐐瑰嚮銆?)
+                self._set_well_category_placeholder(category_item, "井位加载失败，请重新点击。")
                 dataset_count = sum(
                     int(dataset["well_count"])
                     for dataset in self.db.get_datasets_for_project(project_id, "well_location")
                 )
                 log_count = len(self.db.get_datasets_for_project(project_id, "well_log"))
                 category_item.setText(1, _well_tree_count_text(dataset_count, log_count))
-        self.statusBar().showMessage("浜曚綅淇℃伅鍚庡彴鍔犺浇澶辫触")
-        QMessageBox.warning(self, "浜曚綅鍔犺浇澶辫触", message)
+        self.statusBar().showMessage("井位信息后台加载失败")
+        QMessageBox.warning(self, "井位加载失败", message)
 
     def _cleanup_project_well_load_thread(self) -> None:
         if self._well_load_thread is not None:
@@ -30245,12 +30239,12 @@ class MainWindow(QMainWindow):
         project_id = int(project_id)
         if self._horizon_load_thread is not None:
             if self._horizon_load_project_id == project_id:
-                self.statusBar().showMessage(f"鍦伴渿灞備綅缂撳瓨姝ｅ湪鍚庡彴鍔犺浇: 宸ュ尯 {project_id}")
+                self.statusBar().showMessage(f"地震层位缓存正在后台加载: 工区 {project_id}")
                 return
-            self.statusBar().showMessage("宸叉湁鍦伴渿灞備綅缂撳瓨浠诲姟姝ｅ湪鍚庡彴鎵ц锛岃绋嶅€欍€?)
+            self.statusBar().showMessage("已有地震层位缓存任务正在后台执行，请稍候。")
             return
 
-        self._set_horizon_category_status(project_id, "鍚庡彴缂撳瓨涓?0%")
+        self._set_horizon_category_status(project_id, "后台缓存中 0%")
         self._horizon_load_project_id = project_id
         self._horizon_load_worker = ProjectHorizonLoadWorker(self.db_path, project_id)
         self._horizon_load_thread = QThread(self)
@@ -30265,14 +30259,14 @@ class MainWindow(QMainWindow):
         self._horizon_load_thread.finished.connect(self._cleanup_project_horizon_load_thread)
         self._horizon_load_thread.start()
 
-        self.statusBar().showMessage("鍦伴渿灞備綅缂撳瓨姝ｅ湪鍚庡彴鍔犺浇...")
+        self.statusBar().showMessage("地震层位缓存正在后台加载...")
 
     def _on_project_horizon_load_progress(self, value: int, message: str) -> None:
         project_id = self._horizon_load_project_id
         if project_id is None:
             return
-        self._set_horizon_category_status(project_id, f"鍚庡彴缂撳瓨涓?{int(max(0, min(100, value)))}%")
-        self.statusBar().showMessage(str(message or "姝ｅ湪鍚庡彴鍔犺浇鍦伴渿灞備綅缂撳瓨"))
+        self._set_horizon_category_status(project_id, f"后台缓存中 {int(max(0, min(100, value)))}%")
+        self.statusBar().showMessage(str(message or "正在后台加载地震层位缓存"))
 
     def _on_project_horizon_load_finished(self, result: dict) -> None:
         project_id = int(result.get("project_id", -1))
@@ -30280,14 +30274,14 @@ class MainWindow(QMainWindow):
         self._project_horizon_cache[project_id] = horizon_entries
         self._set_horizon_category_status(project_id)
         self._schedule_visible_horizons_to_section_windows()
-        self.statusBar().showMessage(f"鍦伴渿灞備綅缂撳瓨鍔犺浇瀹屾垚锛屽叡 {len(horizon_entries)} 涓彲鏄剧ず灞備綅")
+        self.statusBar().showMessage(f"地震层位缓存加载完成，共 {len(horizon_entries)} 个可显示层位")
 
     def _on_project_horizon_load_failed(self, message: str) -> None:
         project_id = self._horizon_load_project_id
         if project_id is not None:
             self._set_horizon_category_status(project_id)
-        self.statusBar().showMessage("鍦伴渿灞備綅缂撳瓨鍚庡彴鍔犺浇澶辫触")
-        QMessageBox.warning(self, "鍦伴渿灞備綅缂撳瓨鍔犺浇澶辫触", message)
+        self.statusBar().showMessage("地震层位缓存后台加载失败")
+        QMessageBox.warning(self, "地震层位缓存加载失败", message)
 
     def _cleanup_project_horizon_load_thread(self) -> None:
         if self._horizon_load_thread is not None:
@@ -30935,7 +30929,7 @@ class MainWindow(QMainWindow):
         category_item = self._find_tree_category_item(int(project_id), "well_location")
         if not tree_wells and int(project_id) not in self._project_well_cache:
             if category_item is not None:
-                self._set_well_category_placeholder(category_item, "姝ｅ湪鍚庡彴鍔犺浇浜曚綅鍒楄〃...")
+                self._set_well_category_placeholder(category_item, "正在后台加载井位列表...")
                 self._set_category_payload_state(category_item, children_loaded=False, children_loading=True)
             self._start_project_well_load(int(project_id))
             return []
@@ -31096,8 +31090,8 @@ class MainWindow(QMainWindow):
         project_map = {int(project["id"]): project for project in projects}
         if not project_map:
             self.current_project_id = None
-            self.project_selector.addItem("鏈墦寮€宸ュ尯", None)
-            placeholder = ResourceTreeItem(["褰撳墠鏃犲伐鍖?, "璇峰厛鏂板缓宸ュ尯"])
+            self.project_selector.addItem("鏈墦寮€工区", None)
+            placeholder = ResourceTreeItem(["当前无工区", "请先新建工区"])
             placeholder.setData(0, self.tree_item_roles, {"node_type": "workspace"})
             self.tree_widget.replace_top_level_items([placeholder])
             self.tree_widget.setCurrentItem(placeholder)
@@ -31117,7 +31111,7 @@ class MainWindow(QMainWindow):
         project = project_map[int(self.current_project_id)]
         self.project_selector.addItem(project["name"], int(project["id"]))
 
-        root = ResourceTreeItem([project["name"], project["area"] or "宸ュ尯"])
+        root = ResourceTreeItem([project["name"], project["area"] or "工区"])
         root.setExpanded(True)
         root.setData(
             0,
@@ -31472,7 +31466,7 @@ class MainWindow(QMainWindow):
         preview_record["x"] = float(_safe_float(well_payload.get("x")) or 0.0)
         preview_record["y"] = float(_safe_float(well_payload.get("y")) or 0.0)
         return {
-            "name": f"{preview_record['well_name']} 浜曟暟鎹?,
+            "name": f"{preview_record['well_name']} 井数据",
             "wells_json": json.dumps([preview_record], ensure_ascii=False),
         }
 
@@ -31563,8 +31557,8 @@ class MainWindow(QMainWindow):
         if track_curve_payload is None:
             QMessageBox.warning(
                 self,
-                "鎻愮ず",
-                f"鏃犳硶鍔犺浇鏇茬嚎 {curve_name}锛岃妫€鏌ユ祴浜曟暟鎹牸寮忋€?,
+                "提示",
+                f"无法加载曲线 {curve_name}，请检查测井数据格式。",
             )
             self.graphics_panel.stack_tabs.setCurrentWidget(self.graphics_panel.well_strip_page)
             return False
@@ -31580,7 +31574,7 @@ class MainWindow(QMainWindow):
         self.current_project_id = int(dataset["project_id"])
         self.graphics_panel.stack_tabs.setCurrentWidget(self.graphics_panel.well_strip_page)
         self.graphics_panel.update_properties(self._well_log_curve_property_rows(dataset, curve_name))
-        self.statusBar().showMessage(status_message or f"褰撳墠鏇茬嚎: {dataset['well_name']} / {curve_name}")
+        self.statusBar().showMessage(status_message or f"当前曲线: {dataset['well_name']} / {curve_name}")
         return True
 
     def _load_well_log_curve_into_strip_page(
@@ -31613,7 +31607,7 @@ class MainWindow(QMainWindow):
 
         dataset = self.db.get_dataset("well_log", int(dataset_id))
         if dataset is None:
-            QMessageBox.warning(self, "鎻愮ず", "褰撳墠鏇茬嚎鏁版嵁涓嶅瓨鍦紝鍙兘宸茶鍒犻櫎銆?)
+            QMessageBox.warning(self, "提示", "当前曲线数据不存在，可能已被删除。")
             return
 
         track_curve_payload = self._build_well_log_track_curve_payload(dataset, curve_name)
@@ -31622,7 +31616,7 @@ class MainWindow(QMainWindow):
             curve_name,
             track_curve_payload,
             track_id=track_id,
-            status_message=f"宸插姞杞芥祴浜曢亾鏇茬嚎: {dataset['well_name']} / {curve_name}",
+            status_message=f"已加载测井道曲线: {dataset['well_name']} / {curve_name}",
         )
 
     def _well_log_curve_property_rows(self, dataset: sqlite3.Row, curve_name: str) -> list[tuple[str, str]]:
@@ -31638,18 +31632,18 @@ class MainWindow(QMainWindow):
         max_value = f"{float(values[finite_mask].max()):.4g}" if valid_count else "-"
         unit = str(units.get(curve_name) or "").strip() or "-"
         return [
-            ("椤圭洰鍚嶇О", dataset["project_name"]),
-            ("鏁版嵁鍚嶇О", dataset["name"]),
-            ("浜曞悕", dataset["well_name"] or "-"),
-            ("鏇茬嚎鍚嶇О", curve_name),
+            ("项目名称", dataset["project_name"]),
+            ("数据名称", dataset["name"]),
+            ("井名", dataset["well_name"] or "-"),
+            ("曲线名称", curve_name),
             ("鍗曚綅", unit),
-            ("娣卞害鑼冨洿", f"{dataset['depth_top']} - {dataset['depth_bottom']} m"),
-            ("鏈夋晥鐐规暟", str(valid_count)),
-            ("鏈€灏忓€?, min_value),
-            ("鏈€澶у€?, max_value),
-            ("鏂囦欢璺緞", dataset["file_path"] or "-"),
-            ("鍒涘缓鏃ユ湡", dataset["created_at"]),
-            ("璇存槑", dataset["notes"] or "-"),
+            ("深度范围", f"{dataset['depth_top']} - {dataset['depth_bottom']} m"),
+            ("鏈夋晥点数", str(valid_count)),
+            ("最小值", min_value),
+            ("最大值", max_value),
+            ("文件路径", dataset["file_path"] or "-"),
+            ("创建日期", dataset["created_at"]),
+            ("说明", dataset["notes"] or "-"),
         ]
 
     def _current_tree_payload(self) -> dict:
@@ -31796,13 +31790,13 @@ class MainWindow(QMainWindow):
     def _analysis_well_log_dataset_display_name(self, dataset: sqlite3.Row | dict, curves_payload: dict | None = None) -> str:
         payload = curves_payload if isinstance(curves_payload, dict) else {}
         well_name = str(_payload_get(dataset, "well_name", "") or "").strip() or "鏈懡鍚嶄簳"
-        dataset_name = str(_payload_get(dataset, "name", "") or "").strip() or f"娴嬩簳鏁版嵁 {_payload_get(dataset, 'id', '')}"
+        dataset_name = str(_payload_get(dataset, "name", "") or "").strip() or f"测井数据 {_payload_get(dataset, 'id', '')}"
         curve_count = len(_well_log_curve_order(payload if isinstance(payload, dict) else {}))
         depth_values = payload.get("depth", []) if isinstance(payload, dict) else []
         sample_count = len(depth_values) if isinstance(depth_values, list) else 0
-        detail_parts = [f"{curve_count} 鏉℃洸绾?]
+        detail_parts = [f"{curve_count} 条曲线"]
         if sample_count > 0:
-            detail_parts.append(f"{sample_count} 鐐?)
+            detail_parts.append(f"{sample_count} 点")
         return f"{well_name} / {dataset_name} ({' / '.join(detail_parts)})"
 
     def _analysis_well_log_dataset_options(self, project_id: int) -> list[dict]:
@@ -31830,13 +31824,13 @@ class MainWindow(QMainWindow):
     def _load_analysis_well_log_dataset(self, dataset_id: int) -> dict:
         dataset = self.db.get_dataset("well_log", int(dataset_id))
         if dataset is None:
-            raise ValueError("閫変腑鐨勬祴浜曟暟鎹笉瀛樺湪銆?)
+            raise ValueError("选中的测井数据不存在。")
         try:
             curves_payload = json.loads(str(dataset["curves_json"] or "{}"))
         except Exception as exc:
-            raise ValueError(f"娴嬩簳鏁版嵁瑙ｆ瀽澶辫触: {exc}") from exc
+            raise ValueError(f"测井数据解析失败: {exc}") from exc
         if not isinstance(curves_payload, dict):
-            raise ValueError("娴嬩簳鏁版嵁鏍煎紡鏃犳晥锛岀己灏戞洸绾胯礋杞姐€?)
+            raise ValueError("测井数据格式无效，缺少曲线负载。")
         return {
             "dataset_id": int(dataset["id"]),
             "dataset_name": str(dataset["name"] or ""),
@@ -31876,10 +31870,10 @@ class MainWindow(QMainWindow):
                 "",
                 [],
                 [],
-                message="璇峰厛鍦ㄨ祫婧愭爲涓€夋嫨涓€涓伐鍖烘垨鍏朵笅鏁版嵁锛屽啀浣跨敤鍚堟垚璁板綍銆?,
+                message="请先在资源树中选择一个工区或其下数据，再使用合成记录。",
             )
             if show_message_on_missing:
-                QMessageBox.information(self, "鎻愮ず", "璇峰厛鍦ㄨ祫婧愭爲涓€夋嫨涓€涓伐鍖烘垨鍏朵笅鏁版嵁锛屽啀鎵撳紑鍚堟垚璁板綍绐楀彛銆?)
+                QMessageBox.information(self, "提示", "请先在资源树中选择一个工区或其下数据，再打开合成记录窗口。")
             return False
 
         project = self.db.get_project(int(project_id))
@@ -31889,10 +31883,10 @@ class MainWindow(QMainWindow):
                 "",
                 [],
                 [],
-                message="褰撳墠宸ュ尯涓嶅瓨鍦紝鏃犳硶鍔犺浇鍚堟垚璁板綍鏁版嵁銆?,
+                message="当前工区不存在，无法加载合成记录数据。",
             )
             if show_message_on_missing:
-                QMessageBox.information(self, "鎻愮ず", "褰撳墠宸ュ尯涓嶅瓨鍦紝鏃犳硶鎵撳紑鍚堟垚璁板綍绐楀彛銆?)
+                QMessageBox.information(self, "提示", "当前工区不存在，无法打开合成记录窗口。")
             return False
 
         seismic_datasets = self.db.get_datasets_for_project(int(project_id), "seismic")
@@ -31910,9 +31904,9 @@ class MainWindow(QMainWindow):
         preferred_seismic_id = self._preferred_seismic_id_for_analysis(int(project_id))
         preferred_wavelet_id = self._preferred_saved_wavelet_id_for_synthetic_record(int(project_id))
         if not seismic_options:
-            message = "褰撳墠宸ュ尯娌℃湁鍦伴渿浣擄紝鏆傛椂鏃犳硶鐢熸垚鍚堟垚璁板綍銆?
+            message = "当前工区没有地震体，暂时无法生成合成记录。"
         elif not well_options:
-            message = "褰撳墠宸ュ尯娌℃湁鍚屾椂鍏峰浜曚綅涓庢祴浜曟洸绾跨殑浜曪紝鏆傛椂鏃犳硶鐢熸垚鍚堟垚璁板綍銆?
+            message = "当前工区没有同时具备井位与测井曲线的井，暂时无法生成合成记录。"
         else:
             message = None
 
@@ -31954,16 +31948,16 @@ class MainWindow(QMainWindow):
             self._sync_workspace_state_from_ui(payload)
         self.graphics_panel.update_properties(
             [
-                ("宸ュ尯", project["name"]),
-                ("妯″潡", "鍚堟垚璁板綍"),
-                ("鍦伴渿浣撴暟閲?, str(len(seismic_options))),
+                ("工区", project["name"]),
+                ("模块", "合成记录"),
+                ("地震体数量", str(len(seismic_options))),
                 ("鍙敤浜曟暟", str(len(well_options))),
-                ("宸蹭繚瀛樺瓙娉?, str(len(saved_wavelet_options))),
-                ("璇存槑", message or "璇烽€夋嫨鍦伴渿浣撱€佷簳鍙峰強鏃跺樊/瀵嗗害鏇茬嚎鍚庣敓鎴愬悎鎴愯褰曘€?),
+                ("已保存子波", str(len(saved_wavelet_options))),
+                ("说明", message or "请选择地震体、井号及时差/密度曲线后生成合成记录。"),
             ]
         )
         if show_window:
-            self.statusBar().showMessage(f"宸叉墦寮€鍚堟垚璁板綍绐楀彛: {project['name']}")
+            self.statusBar().showMessage(f"已打开合成记录窗口: {project['name']}")
         return True
 
     def open_synthetic_record_window(self) -> None:
@@ -31984,12 +31978,12 @@ class MainWindow(QMainWindow):
         if project_id is None:
             project_id = self.current_project_id
         if project_id is None:
-            QMessageBox.information(self, "鎻愮ず", "璇峰厛鍦ㄨ祫婧愭爲涓€夋嫨涓€涓伐鍖猴紝鍐嶆墦寮€娴嬩簳宀╃浉棰勬祴銆?)
+            QMessageBox.information(self, "提示", "请先在资源树中选择一个工区，再打开测井岩相预测。")
             return
 
         project = self.db.get_project(int(project_id))
         if project is None:
-            QMessageBox.information(self, "鎻愮ず", "褰撳墠宸ュ尯涓嶅瓨鍦紝鏃犳硶鎵撳紑娴嬩簳宀╃浉棰勬祴銆?)
+            QMessageBox.information(self, "提示", "当前工区不存在，无法打开测井岩相预测。")
             return
 
         window = self._ensure_well_lithology_prediction_window()
@@ -31998,7 +31992,7 @@ class MainWindow(QMainWindow):
 
         window.set_project_context(int(project_id), str(project["name"] or ""))
         window.show_and_activate()
-        self.statusBar().showMessage(f"宸叉墦寮€娴嬩簳宀╃浉棰勬祴: {project['name']}")
+        self.statusBar().showMessage(f"已打开测井宀╃浉棰勬祴: {project['name']}")
 
     def _handle_synthetic_record_well_changed(self, project_id: object, well_name: object) -> None:
         resolved_project_id = _safe_int(project_id)
@@ -32083,8 +32077,8 @@ class MainWindow(QMainWindow):
         self.graphics_panel.stack_tabs.setCurrentWidget(strip_page)
 
     def _synthetic_record_property_rows(self, result: dict) -> list[tuple[str, str]]:
-        density_name = str(result.get("rhob_curve_name") or "甯告暟瀵嗗害")
-        wavelet_source_label = str(result.get("wavelet_source_label") or "Ricker瀛愭尝")
+        density_name = str(result.get("rhob_curve_name") or "常数密度")
+        wavelet_source_label = str(result.get("wavelet_source_label") or "Ricker子波")
         wavelet_dataset_name = str(result.get("wavelet_dataset_name") or "")
         saved_dataset_names = [
             str(name).strip()
@@ -32095,28 +32089,28 @@ class MainWindow(QMainWindow):
             if str(name or "").strip()
         ]
         return [
-            ("妯″潡", "鍚堟垚璁板綍"),
-            ("宸ュ尯", str(result.get("project_name") or "-")),
-            ("浜曞彿", str(result.get("well_name") or "-")),
-            ("鍦伴渿浣?, str(result.get("seismic_dataset_name") or "-")),
-            ("鏃跺樊鏇茬嚎", str(result.get("dt_curve_name") or "-")),
-            ("瀵嗗害鏇茬嚎", density_name),
-            ("瀛愭尝鏉ユ簮", wavelet_source_label),
-            ("瀛愭尝鏁版嵁", wavelet_dataset_name or "-"),
-            ("淇濆瓨鏁版嵁", " / ".join(saved_dataset_names) if saved_dataset_names else "-"),
-            ("褰撳墠鏃剁Щ", f"{float(result.get('time_shift_ms') or 0.0):.1f} ms"),
-            ("褰撳墠鐩稿叧绯绘暟", f"{float(result.get('current_correlation') or 0.0):.4f}"),
-            ("鏈€浣虫椂绉?, f"{float(result.get('best_shift_ms') or 0.0):.1f} ms"),
-            ("鏈€浣崇浉鍏崇郴鏁?, f"{float(result.get('best_correlation') or 0.0):.4f}"),
-            ("鍖归厤 Inline", f"{float(result.get('selected_inline') or 0.0):.2f}"),
-            ("鍖归厤 Crossline", f"{float(result.get('selected_crossline') or 0.0):.2f}"),
-            ("娴嬬綉璺濈", f"{float(result.get('grid_distance') or 0.0):.3f}"),
-            ("鎶藉彇閬撴暟", f"{int(result.get('gather_used_trace_count') or 0)} / {int(result.get('gather_requested_trace_count') or 0)}"),
-            ("閲囨牱闂撮殧", f"{float(result.get('sample_interval_ms') or 0.0):.3f} ms"),
-            ("瀛愭尝涓婚", f"{float(result.get('dominant_frequency_hz') or 0.0):.1f} Hz"),
-            ("瀛愭尝闀垮害", f"{float(result.get('wavelet_length_ms') or 0.0):.1f} ms"),
-            ("鏃跺樊瑙ｉ噴", str(result.get("velocity_source") or "-")),
-            ("瀵嗗害瑙ｉ噴", str(result.get("density_source") or "-")),
+            ("模块", "合成记录"),
+            ("工区", str(result.get("project_name") or "-")),
+            ("井号", str(result.get("well_name") or "-")),
+            ("地震体", str(result.get("seismic_dataset_name") or "-")),
+            ("鏃跺樊曲线", str(result.get("dt_curve_name") or "-")),
+            ("密度曲线", density_name),
+            ("子波来源", wavelet_source_label),
+            ("子波数据", wavelet_dataset_name or "-"),
+            ("保存数据", " / ".join(saved_dataset_names) if saved_dataset_names else "-"),
+            ("当前时移", f"{float(result.get('time_shift_ms') or 0.0):.1f} ms"),
+            ("当前相关系数", f"{float(result.get('current_correlation') or 0.0):.4f}"),
+            ("最佳时移", f"{float(result.get('best_shift_ms') or 0.0):.1f} ms"),
+            ("最佳相关系数", f"{float(result.get('best_correlation') or 0.0):.4f}"),
+            ("匹配 Inline", f"{float(result.get('selected_inline') or 0.0):.2f}"),
+            ("匹配 Crossline", f"{float(result.get('selected_crossline') or 0.0):.2f}"),
+            ("测网距离", f"{float(result.get('grid_distance') or 0.0):.3f}"),
+            ("抽取道数", f"{int(result.get('gather_used_trace_count') or 0)} / {int(result.get('gather_requested_trace_count') or 0)}"),
+            ("采样间隔", f"{float(result.get('sample_interval_ms') or 0.0):.3f} ms"),
+            ("子波主频", f"{float(result.get('dominant_frequency_hz') or 0.0):.1f} Hz"),
+            ("子波长度", f"{float(result.get('wavelet_length_ms') or 0.0):.1f} ms"),
+            ("时差解释", str(result.get("velocity_source") or "-")),
+            ("密度解释", str(result.get("density_source") or "-")),
         ]
 
     def _close_progress_dialog(
@@ -32170,7 +32164,7 @@ class MainWindow(QMainWindow):
         cancelled_slot=None,
         cancel_slot=None,
         cleanup_slot,
-        cancel_button_text: str | None = "鍙栨秷",
+        cancel_button_text: str | None = "取消",
     ) -> bool:
         binding = self._progress_task_ui.start_progress_task(
             has_active_task=getattr(self, thread_attr, None) is not None,
@@ -32196,7 +32190,7 @@ class MainWindow(QMainWindow):
         return True
 
         if getattr(self, thread_attr, None) is not None:
-            QMessageBox.information(self, "鎻愮ず", busy_message)
+            QMessageBox.information(self, "提示", busy_message)
             return False
 
         dialog = QProgressDialog(initial_message, cancel_button_text, 0, 100, self)
@@ -32248,9 +32242,9 @@ class MainWindow(QMainWindow):
             worker_attr="_synthetic_record_worker",
             dialog_attr="_synthetic_record_progress_dialog",
             worker=SyntheticRecordComputationWorker(self.db_path, request),
-            initial_message="姝ｅ湪鍑嗗鍚堟垚璁板綍...",
-            window_title="鍚堟垚璁板綍杩涘害",
-            busy_message="鍚堟垚璁板綍姝ｅ湪鍚庡彴璁＄畻锛岃绛夊緟瀹屾垚鍚庡啀缁х画銆?,
+            initial_message="正在准备合成记录...",
+            window_title="合成记录进度",
+            busy_message="合成记录正在后台计算，请等待完成后再继续。",
             progress_slot=(
                 lambda value, message, token=int(task_token):
                 self._update_synthetic_record_progress(value, message)
@@ -32269,7 +32263,7 @@ class MainWindow(QMainWindow):
         return started
 
     def _update_synthetic_record_progress(self, value: int, message: str) -> None:
-        self._update_progress_dialog("_synthetic_record_progress_dialog", value, message, "姝ｅ湪鐢熸垚鍚堟垚璁板綍...")
+        self._update_progress_dialog("_synthetic_record_progress_dialog", value, message, "正在生成合成记录...")
 
     @staticmethod
     def _serialize_well_log_numeric_series(values: np.ndarray) -> list[float | None]:
@@ -32338,7 +32332,7 @@ class MainWindow(QMainWindow):
         depth_m = np.asarray(resolved_result.get("depth_m", []), dtype=np.float64)
         time_ms = np.asarray(resolved_result.get("time_ms", []), dtype=np.float64)
         if depth_m.size < 2 or time_ms.size != depth_m.size:
-            raise ValueError("鍚堟垚璁板綍娣卞害/鏃堕棿杞存棤鏁堬紝鏃犳硶淇濆瓨缁撴灉銆?)
+            raise ValueError("合成记录深度/时间轴无效，无法保存结果。")
 
         seismic_samples_ms = np.asarray(resolved_result.get("seismic_samples_ms", []), dtype=np.float64)
         synthetic_trace = SyntheticRecordStripPage._sample_trace_on_depth(
@@ -32363,39 +32357,39 @@ class MainWindow(QMainWindow):
 
         well_name = str(resolved_result.get("well_name") or "").strip()
         seismic_name = str(resolved_result.get("seismic_dataset_name") or "").strip()
-        wavelet_source_label = str(resolved_result.get("wavelet_source_label") or "Ricker瀛愭尝").strip()
+        wavelet_source_label = str(resolved_result.get("wavelet_source_label") or "Ricker子波").strip()
         wavelet_dataset_name = str(resolved_result.get("wavelet_dataset_name") or "").strip()
-        density_name = str(resolved_result.get("rhob_curve_name") or resolved_result.get("density_name") or "甯告暟瀵嗗害").strip()
+        density_name = str(resolved_result.get("rhob_curve_name") or resolved_result.get("density_name") or "常数密度").strip()
         base_name = "_".join(part for part in (well_name, seismic_name) if part) or "synthetic_record"
 
-        common_note = "锛?.join(
+        common_note = "；".join(
             part
             for part in (
-                "鑷姩鐢熸垚鍚堟垚璁板綍缁撴灉",
-                f"鍦伴渿浣?{seismic_name}" if seismic_name else "",
-                f"浜曞彿={well_name}" if well_name else "",
+                "鑷姩鐢熸垚合成记录结果",
+                f"地震体{seismic_name}" if seismic_name else "",
+                f"井号={well_name}" if well_name else "",
                 f"DT={str(resolved_result.get('dt_curve_name') or '').strip()}" if str(resolved_result.get("dt_curve_name") or "").strip() else "",
                 f"RHOB={density_name}" if density_name else "",
                 (
-                    f"瀛愭尝={wavelet_source_label}{('/' + wavelet_dataset_name) if wavelet_dataset_name else ''}"
+                    f"子波={wavelet_source_label}{('/' + wavelet_dataset_name) if wavelet_dataset_name else ''}"
                     if wavelet_source_label
                     else ""
                 ),
-                f"鏃剁Щ={float(resolved_result.get('time_shift_ms') or 0.0):.1f}ms",
-                f"鎶藉彇閬撴暟={int(resolved_result.get('gather_used_trace_count') or 0)}",
+                f"时移={float(resolved_result.get('time_shift_ms') or 0.0):.1f}ms",
+                f"抽取道数={int(resolved_result.get('gather_used_trace_count') or 0)}",
             )
             if part
         )
 
         existing_datasets = list(self.db.get_datasets_for_project(int(project_id), "well_log"))
 
-        generated_dataset_name = _resolve_append_dataset_name(f"{base_name}_鍚堟垚鎴愭灉", existing_datasets)
+        generated_dataset_name = _resolve_append_dataset_name(f"{base_name}_合成成果", existing_datasets)
         generated_metadata = self._build_generated_well_log_metadata(
             well_name=well_name,
             depth_values=depth_m,
             curve_specs=[
                 ("IMP", acoustic_impedance, "m/s*g/cc"),
-                ("浜曞悎鎴愯褰?, synthetic_trace, ""),
+                ("井合成记录", synthetic_trace, ""),
                 ("浜曚腑蹇冨湴闇囬亾", seismic_trace, ""),
             ],
             source_format="synthetic_record",
@@ -32407,7 +32401,7 @@ class MainWindow(QMainWindow):
             },
         )
         if generated_metadata is None:
-            raise ValueError("鍚堟垚鎴愭灉鏇茬嚎涓虹┖锛屾棤娉曚繚瀛樺埌鏁版嵁搴撱€?)
+            raise ValueError("合成成果曲线为空，无法保存到数据库。")
         generated_dataset_id = self.db.add_dataset(
             "well_log",
             int(project_id),
@@ -32416,7 +32410,7 @@ class MainWindow(QMainWindow):
             metadata={
                 **generated_metadata,
                 "name": generated_dataset_name,
-                "notes": f"{common_note}锛涙洸绾?IMP/浜曞悎鎴愯褰?浜曚腑蹇冨湴闇囬亾",
+                "notes": f"{common_note}；曲线 IMP/井合成记录/井中心地震道",
             },
         )
         existing_datasets.append({"name": generated_dataset_name})
@@ -32436,7 +32430,7 @@ class MainWindow(QMainWindow):
             },
         )
         if reflectivity_metadata is None:
-            raise ValueError("鍙嶅皠绯绘暟鏇茬嚎涓虹┖锛屾棤娉曚繚瀛樺埌鏁版嵁搴撱€?)
+            raise ValueError("反射系数曲线为空，无法保存到数据库。")
         reflectivity_dataset_id = self.db.add_dataset(
             "well_log",
             int(project_id),
@@ -32445,7 +32439,7 @@ class MainWindow(QMainWindow):
             metadata={
                 **reflectivity_metadata,
                 "name": reflectivity_dataset_name,
-                "notes": f"{common_note}锛涙洸绾?RC",
+                "notes": f"{common_note}；曲线 RC",
             },
         )
 
@@ -32463,12 +32457,12 @@ class MainWindow(QMainWindow):
     def _persist_synthetic_time_depth_relation(self, payload: dict) -> dict:
         project_id = _safe_int(payload.get("project_id"))
         if project_id is None:
-            raise ValueError("褰撳墠鍚堟垚璁板綍缂哄皯宸ュ尯淇℃伅锛屾棤娉曚繚瀛樻椂娣卞叧绯昏〃銆?)
+            raise ValueError("当前合成记录缺少工区信息，无法保存时深关系表。")
 
         depth_m = np.asarray(payload.get("depth_m", []), dtype=np.float64)
         time_ms = np.asarray(payload.get("time_ms", []), dtype=np.float64)
         if depth_m.size < 2 or time_ms.size != depth_m.size:
-            raise ValueError("鏃舵繁鍏崇郴琛ㄦ繁搴?鏃堕棿鏁版嵁鏃犳晥锛屾棤娉曚繚瀛樸€?)
+            raise ValueError("时深关系表深度/时间数据无效，无法保存。")
 
         well_name = str(payload.get("well_name") or "").strip()
         seismic_name = str(payload.get("seismic_dataset_name") or "").strip()
@@ -32479,7 +32473,7 @@ class MainWindow(QMainWindow):
         ]
         base_name = "_".join(part for part in (well_name, seismic_name) if part) or "time_depth_relation"
         existing_datasets = list(self.db.get_datasets_for_project(int(project_id), "well_log"))
-        dataset_name = _resolve_append_dataset_name(f"{base_name}_鏃舵繁鍏崇郴", existing_datasets)
+        dataset_name = _resolve_append_dataset_name(f"{base_name}_时深关系", existing_datasets)
 
         metadata = self._build_generated_well_log_metadata(
             well_name=well_name,
@@ -32497,13 +32491,13 @@ class MainWindow(QMainWindow):
             },
         )
         if metadata is None:
-            raise ValueError("鏃舵繁鍏崇郴琛ㄤ负绌猴紝鏃犳硶淇濆瓨鍒版暟鎹簱銆?)
+            raise ValueError("时深关系表为空，无法保存到数据库。")
 
         note_parts = [
-            "鐢卞悎鎴愯褰曟按骞充几缂╃嚎鐢熸垚鐨勬椂娣卞叧绯昏〃",
-            f"浜曞彿={well_name}" if well_name else "",
-            f"鍦伴渿浣?{seismic_name}" if seismic_name else "",
-            f"鎺у埗绾挎暟={int(len(control_points))}",
+            "由合成记录水平伸缩线生成的时深关系表",
+            f"井号={well_name}" if well_name else "",
+            f"地震体{seismic_name}" if seismic_name else "",
+            f"控制线数={int(len(control_points))}",
         ]
         dataset_id = self.db.add_dataset(
             "well_log",
@@ -32513,7 +32507,7 @@ class MainWindow(QMainWindow):
             metadata={
                 **metadata,
                 "name": dataset_name,
-                "notes": "锛?.join(part for part in note_parts if part),
+                "notes": "；".join(part for part in note_parts if part),
             },
         )
         return {
@@ -32526,7 +32520,7 @@ class MainWindow(QMainWindow):
         if self._active_synthetic_record_token != int(task_token):
             self._close_synthetic_record_progress_dialog()
             return
-        self._close_synthetic_record_progress_dialog("璁＄畻瀹屾垚", 100)
+        self._close_synthetic_record_progress_dialog("计算完成", 100)
         try:
             result = self._persist_synthetic_record_result(result)
             project_id = _safe_int(result.get("project_id"))
@@ -32536,7 +32530,7 @@ class MainWindow(QMainWindow):
                 self.refresh_tree()
                 self.refresh_workspace_dashboard()
         except Exception as exc:
-            QMessageBox.warning(self, "鍚堟垚璁板綍", f"鍚堟垚璁板綍宸茶绠楀畬鎴愶紝浣嗕繚瀛樺埌浜曟洸绾挎暟鎹簱澶辫触锛歕n{str(exc).strip() or repr(exc)}")
+            QMessageBox.warning(self, "合成记录", f"合成记录宸茶绠楀畬鎴愶紝浣嗕繚瀛樺埌浜曟洸绾挎暟鎹簱失败锛歕n{str(exc).strip() or repr(exc)}")
         try:
             result["seismic_horizon_overlays"] = self._build_synthetic_record_horizon_overlays(result)
         except Exception:
@@ -32556,7 +32550,7 @@ class MainWindow(QMainWindow):
         ]
         saved_suffix = f"  宸蹭繚瀛? {' / '.join(saved_names)}" if saved_names else ""
         self.statusBar().showMessage(
-            f"鍚堟垚璁板綍瀹屾垚: {result['well_name']} / {result['seismic_dataset_name']} / {result.get('wavelet_source_label') or 'Ricker瀛愭尝'}  褰撳墠鐩稿叧绯绘暟 {result['current_correlation']:.3f}{saved_suffix}"
+            f"合成记录完成: {result['well_name']} / {result['seismic_dataset_name']} / {result.get('wavelet_source_label') or 'Ricker子波'}  当前相关系数 {result['current_correlation']:.3f}{saved_suffix}"
         )
 
     def _handle_synthetic_record_time_depth_save_requested(self, payload: object) -> None:
@@ -32571,13 +32565,13 @@ class MainWindow(QMainWindow):
                 self.refresh_tree()
                 self.refresh_workspace_dashboard()
             dataset_name = str(saved_result.get("dataset_name") or "-")
-            self.statusBar().showMessage(f"鏃舵繁鍏崇郴琛ㄥ凡淇濆瓨: {dataset_name}")
-            QMessageBox.information(self, "鏃舵繁鍏崇郴琛?, f"鏃舵繁鍏崇郴琛ㄥ凡淇濆瓨鍒颁簳鏇茬嚎鏁版嵁搴擄細\n{dataset_name}")
+            self.statusBar().showMessage(f"时深关系表已保存: {dataset_name}")
+            QMessageBox.information(self, "时深关系表", f"时深关系表已保存到井曲线数据库：\n{dataset_name}")
         except Exception as exc:
             QMessageBox.warning(
                 self,
-                "鏃舵繁鍏崇郴琛?,
-                f"淇濆瓨鏃舵繁鍏崇郴琛ㄥけ璐ワ細\n{str(exc).strip() or repr(exc)}",
+                "时深关系表",
+                f"保存时深关系表失败：\n{str(exc).strip() or repr(exc)}",
             )
 
     def _on_synthetic_record_failed(self, task_token: int, message: str) -> None:
@@ -32586,15 +32580,15 @@ class MainWindow(QMainWindow):
             return
         self._close_synthetic_record_progress_dialog()
         self._ensure_synthetic_record_window().show_and_activate()
-        QMessageBox.warning(self, "鍚堟垚璁板綍", message)
+        QMessageBox.warning(self, "合成记录", message)
 
     def _on_synthetic_record_cancelled(self, task_token: int) -> None:
         if self._active_synthetic_record_token != int(task_token):
             self._close_synthetic_record_progress_dialog()
             return
-        self._close_synthetic_record_progress_dialog("宸插彇娑?, 0)
+        self._close_synthetic_record_progress_dialog("已取消", 0)
         self._ensure_synthetic_record_window().show_and_activate()
-        self.statusBar().showMessage("宸插彇娑堝悎鎴愯褰曚换鍔?)
+        self.statusBar().showMessage("已取消合成记录任务")
 
     def _cancel_synthetic_record_task(self) -> None:
         self._cancel_worker_task("_synthetic_record_worker", "_synthetic_record_thread")
@@ -32627,7 +32621,7 @@ class MainWindow(QMainWindow):
             self._synthetic_state_reaction_suspended = False
         project_id = _safe_int(request.get("project_id")) if isinstance(request, dict) else None
         if project_id is None:
-            QMessageBox.information(self, "鎻愮ず", "褰撳墠娌℃湁鍙敤浜庡悎鎴愯褰曠殑宸ュ尯銆?)
+            QMessageBox.information(self, "提示", "当前没有可用于合成记录的工区。")
             return
 
         seismic_option = request.get("seismic_option") if isinstance(request, dict) else None
@@ -32636,16 +32630,16 @@ class MainWindow(QMainWindow):
         wavelet_source_mode = str(request.get("wavelet_source_mode") or "ricker").strip().lower()
         saved_wavelet_option = request.get("saved_wavelet_option") if isinstance(request, dict) else None
         if not isinstance(seismic_option, dict):
-            QMessageBox.warning(self, "鎻愮ず", "璇烽€夋嫨鍦伴渿浣撱€?)
+            QMessageBox.warning(self, "提示", "请选择地震体。")
             return
         if not isinstance(well_option, dict):
-            QMessageBox.warning(self, "鎻愮ず", "璇烽€夋嫨浜曞彿銆?)
+            QMessageBox.warning(self, "提示", "请选择井号。")
             return
         if not isinstance(dt_option, dict):
-            QMessageBox.warning(self, "鎻愮ず", "璇烽€夋嫨鏃跺樊鏇茬嚎銆?)
+            QMessageBox.warning(self, "提示", "请选择时差曲线。")
             return
         if wavelet_source_mode == "saved_wavelet" and not isinstance(saved_wavelet_option, dict):
-            QMessageBox.warning(self, "鎻愮ず", "璇烽€夋嫨宸蹭繚瀛樼殑鍦伴渿瀛愭尝銆?)
+            QMessageBox.warning(self, "提示", "请选择已保存的地震子波。")
             return
 
         window = self._ensure_synthetic_record_window()
@@ -32653,7 +32647,7 @@ class MainWindow(QMainWindow):
         request_payload["request_signature"] = _synthetic_record_request_signature(request_payload)
         if window.page.result_matches_request(request_payload):
             window.show_and_activate()
-            self.statusBar().showMessage("鍚堟垚璁板綍鍙傛暟鏈彉鍖栵紝宸茬洿鎺ュ鐢ㄥ綋鍓嶇粨鏋溿€?)
+            self.statusBar().showMessage("合成记录参数未变化，已直接复用当前结果。")
             return
         request_signature = str(request_payload.get("request_signature") or "").strip()
         if self._synthetic_record_thread is not None:
@@ -32662,7 +32656,7 @@ class MainWindow(QMainWindow):
                 self._pending_synthetic_record_request_signature,
             }:
                 window.show_and_activate()
-                self.statusBar().showMessage("鏈€鏂板悎鎴愯褰曞弬鏁板凡鍦ㄥ悗鍙拌绠楋紝缁х画绛夊緟缁撴灉鍗冲彲銆?)
+                self.statusBar().showMessage("最新合成记录参数已在后台计算，继续等待结果即可。")
                 return
             self._synthetic_record_request_token += 1
             pending_token = int(self._synthetic_record_request_token)
@@ -32675,20 +32669,20 @@ class MainWindow(QMainWindow):
             self._update_progress_dialog(
                 "_synthetic_record_progress_dialog",
                 0,
-                "鍙傛暟宸叉洿鏂帮紝姝ｅ湪鍙栨秷鏃т换鍔″苟鍑嗗鏈€鏂拌绠?..",
-                "姝ｅ湪鐢熸垚鍚堟垚璁板綍...",
+                "参数宸叉洿鏂帮紝正在取消旧任务″苟准备最新拌绠?..",
+                "正在生成合成记录...",
             )
-            window.page.clear_result("鍙傛暟宸叉洿鏂帮紝鏃т换鍔″彇娑堜腑锛屽畬鎴愬悗灏嗚嚜鍔ㄥ惎鍔ㄦ渶鏂板悎鎴愯褰曡绠?..")
+            window.page.clear_result("参数宸叉洿鏂帮紝旧任务″彇娑堜腑锛屽畬鎴愬悗灏嗚嚜鍔ㄥ惎鍔ㄦ渶鏂板悎鎴愯褰曡绠?..")
             window.show_and_activate()
             self.graphics_panel.update_properties(
                 [
-                    ("妯″潡", "鍚堟垚璁板綍"),
-                    ("宸ュ尯", str(request.get("project_name") or "-")),
-                    ("浜曞彿", str((well_option or {}).get("well_name") or "-")),
-                    ("鐘舵€?, "鏃т换鍔″彇娑堜腑锛岀瓑寰呮渶鏂板弬鏁伴噸绠?),
+                    ("模块", "合成记录"),
+                    ("工区", str(request.get("project_name") or "-")),
+                    ("井号", str((well_option or {}).get("well_name") or "-")),
+                    ("状态", "旧任务取消中，等待最新参数重算"),
                 ]
             )
-            self.statusBar().showMessage("鍚堟垚璁板綍鍙傛暟宸叉洿鏂帮紝姝ｅ湪鍙栨秷鏃т换鍔″苟鍒囨崲鍒版渶鏂拌姹?..")
+            self.statusBar().showMessage("合成记录参数已更新，正在取消旧任务并切换到最新请求...")
             return
 
         self._synthetic_record_request_token += 1
@@ -32699,26 +32693,26 @@ class MainWindow(QMainWindow):
             request_signature=request_signature,
         ):
             return
-        window.page.clear_result("鍚堟垚璁板綍浠诲姟宸叉彁浜ゅ埌鍚庡彴锛屾鍦ㄥ噯澶囨暟鎹?..")
+        window.page.clear_result("合成记录任务已提交到后台，正在准备数据...")
         window.show_and_activate()
         self.graphics_panel.update_properties(
             [
-                ("妯″潡", "鍚堟垚璁板綍"),
-                ("宸ュ尯", str(request.get("project_name") or "-")),
-                ("浜曞彿", str((well_option or {}).get("well_name") or "-")),
+                ("模块", "合成记录"),
+                ("工区", str(request.get("project_name") or "-")),
+                ("井号", str((well_option or {}).get("well_name") or "-")),
                 (
-                    "瀛愭尝鏉ユ簮",
+                    "子波来源",
                     (
-                        str((saved_wavelet_option or {}).get("name") or "宸蹭繚瀛樺湴闇囧瓙娉?)
+                        str((saved_wavelet_option or {}).get("name") or "已保存地震子波")
                         if wavelet_source_mode == "saved_wavelet"
-                        else "Ricker瀛愭尝"
+                        else "Ricker子波"
                     ),
                 ),
-                ("鎶藉彇閬撴暟", str(int(request.get("trace_count") or 1))),
-                ("鐘舵€?, "鍚庡彴璁＄畻涓?),
+                ("抽取道数", str(int(request.get("trace_count") or 1))),
+                ("状态", "后台计算中"),
             ]
         )
-        self.statusBar().showMessage("鍚堟垚璁板綍姝ｅ湪鍚庡彴璁＄畻...")
+        self.statusBar().showMessage("合成记录正在后台计算...")
 
     def _ensure_wavelet_extraction_dialog(self) -> SeismicWaveletExtractionDialog:
         if self._wavelet_extraction_dialog is None:
@@ -32757,10 +32751,10 @@ class MainWindow(QMainWindow):
                 "",
                 [],
                 [],
-                message="璇峰厛鍦ㄨ祫婧愭爲涓€夋嫨涓€涓伐鍖烘垨鍏朵笅鏁版嵁锛屽啀鎵撳紑鍦伴渿瀛愭尝鎻愬彇妯″潡銆?,
+                message="请先在资源树中选择一个工区或其下数据，再打开地震子波提取模块。",
             )
             if show_message_on_missing:
-                QMessageBox.information(self, "鎻愮ず", "璇峰厛鍦ㄨ祫婧愭爲涓€夋嫨涓€涓伐鍖烘垨鍏朵笅鏁版嵁锛屽啀鎵撳紑鍦伴渿瀛愭尝鎻愬彇妯″潡銆?)
+                QMessageBox.information(self, "提示", "请先在资源树中选择一个工区或其下数据，再打开地震子波提取模块。")
             return False
 
         project = self.db.get_project(int(project_id))
@@ -32770,10 +32764,10 @@ class MainWindow(QMainWindow):
                 "",
                 [],
                 [],
-                message="褰撳墠宸ュ尯涓嶅瓨鍦紝鏃犳硶鍔犺浇瀛愭尝鎻愬彇鏁版嵁銆?,
+                message="当前工区不存在，无法加载子波提取数据。",
             )
             if show_message_on_missing:
-                QMessageBox.information(self, "鎻愮ず", "褰撳墠宸ュ尯涓嶅瓨鍦紝鏃犳硶鎵撳紑鍦伴渿瀛愭尝鎻愬彇妯″潡銆?)
+                QMessageBox.information(self, "提示", "当前工区不存在，无法打开地震子波提取模块。")
             return False
 
         method_key = dialog.current_method_key()
@@ -32793,9 +32787,9 @@ class MainWindow(QMainWindow):
         preferred_well_name = self._preferred_well_name_for_analysis()
         preferred_seismic_id = self._preferred_seismic_id_for_analysis(int(project_id))
         if not seismic_options:
-            message = "褰撳墠宸ュ尯娌℃湁鍦伴渿浣擄紝鏆傛椂鏃犳硶鎵ц鍦伴渿瀛愭尝鎻愬彇銆?
+            message = "当前工区没有地震体，暂时无法执行地震子波提取。"
         elif is_joint_method and not well_options:
-            message = "褰撳墠宸ュ尯娌℃湁鍚屾椂鍏峰浜曚綅涓庢祴浜曟洸绾跨殑浜曪紝鏆傛椂鏃犳硶鎵ц鍦伴渿瀛愭尝鎻愬彇銆?
+            message = "当前工区没有同时具备井位与测井曲线的井，暂时无法执行地震子波提取。"
         else:
             message = None
 
@@ -32855,40 +32849,40 @@ class MainWindow(QMainWindow):
         extraction_top = float(result.get("extraction_top_ms") or 0.0)
         extraction_bottom = float(result.get("extraction_bottom_ms") or 0.0)
         rows = [
-            ("妯″潡", "鍦伴渿瀛愭尝鎻愬彇"),
-            ("鎻愬彇鏂规硶", str(result.get("extraction_method_label") or "鍦伴渿缁熻娉?鑷浉鍏虫硶")),
-            ("宸ュ尯", str(result.get("project_name") or "-")),
-            ("鍦伴渿浣?, str(result.get("seismic_dataset_name") or "-")),
-            ("淇濆瓨鏁版嵁", str(result.get("saved_dataset_name") or "-")),
-            ("鎻愬彇鏃剁獥", f"{extraction_top:.1f} - {extraction_bottom:.1f} ms"),
-            ("瀛愭尝闀垮害", f"{float(result.get('wavelet_length_ms') or 0.0):.1f} ms"),
-            ("绋冲畾绯绘暟", f"{float(result.get('regularization') or 0.0):.4f}"),
-            ("涓婚浼拌", f"{float(result.get('dominant_frequency_hz') or 0.0):.1f} Hz"),
+            ("模块", "地震子波提取"),
+            ("提取方法", str(result.get("extraction_method_label") or "地震统计法-自相关法")),
+            ("工区", str(result.get("project_name") or "-")),
+            ("地震体", str(result.get("seismic_dataset_name") or "-")),
+            ("保存数据", str(result.get("saved_dataset_name") or "-")),
+            ("提取时窗", f"{extraction_top:.1f} - {extraction_bottom:.1f} ms"),
+            ("子波长度", f"{float(result.get('wavelet_length_ms') or 0.0):.1f} ms"),
+            ("正则化系数", f"{float(result.get('regularization') or 0.0):.4f}"),
+            ("主频估计", f"{float(result.get('dominant_frequency_hz') or 0.0):.1f} Hz"),
             ("閲囨牱闂撮殧", f"{float(result.get('sample_interval_ms') or 0.0):.3f} ms"),
         ]
         if method_key == "well_seismic_joint":
-            density_name = str(result.get("rhob_curve_name") or "甯告暟瀵嗗害")
+            density_name = str(result.get("rhob_curve_name") or "常数密度")
             rows.extend(
                 [
-                    ("浜曞彿", str(result.get("well_name") or "-")),
-                    ("鏃跺樊鏇茬嚎", str(result.get("dt_curve_name") or "-")),
-                    ("瀵嗗害鏇茬嚎", density_name),
-                    ("褰撳墠鏃剁Щ", f"{float(result.get('time_shift_ms') or 0.0):.1f} ms"),
-                    ("褰撳墠鐩稿叧绯绘暟", f"{float(result.get('current_correlation') or 0.0):.4f}"),
-                    ("鏈€浣虫椂绉?, f"{float(result.get('best_shift_ms') or 0.0):.1f} ms"),
-                    ("鏈€浣崇浉鍏崇郴鏁?, f"{float(result.get('best_correlation') or 0.0):.4f}"),
-                    ("鍖归厤 Inline", f"{float(result.get('selected_inline') or 0.0):.2f}"),
-                    ("鍖归厤 Crossline", f"{float(result.get('selected_crossline') or 0.0):.2f}"),
-                    ("娴嬬綉璺濈", f"{float(result.get('grid_distance') or 0.0):.3f}"),
+                    ("井号", str(result.get("well_name") or "-")),
+                    ("时差曲线", str(result.get("dt_curve_name") or "-")),
+                    ("密度曲线", density_name),
+                    ("当前时移", f"{float(result.get('time_shift_ms') or 0.0):.1f} ms"),
+                    ("当前相关系数", f"{float(result.get('current_correlation') or 0.0):.4f}"),
+                    ("最佳时移", f"{float(result.get('best_shift_ms') or 0.0):.1f} ms"),
+                    ("最佳相关系数", f"{float(result.get('best_correlation') or 0.0):.4f}"),
+                    ("匹配 Inline", f"{float(result.get('selected_inline') or 0.0):.2f}"),
+                    ("匹配 Crossline", f"{float(result.get('selected_crossline') or 0.0):.2f}"),
+                    ("测网璺濈", f"{float(result.get('grid_distance') or 0.0):.3f}"),
                 ]
             )
             return rows
 
         rows.extend(
             [
-                ("棰戣氨骞虫粦", f"{float(result.get('spectrum_smoothing_hz') or 0.0):.1f} Hz"),
+                ("频谱平滑", f"{float(result.get('spectrum_smoothing_hz') or 0.0):.1f} Hz"),
                 (
-                    "缁熻閬撴暟",
+                    "统计道数",
                     f"{int(result.get('used_trace_count') or 0)} / {int(result.get('trace_sample_count') or 0)}",
                 ),
             ]
@@ -32916,9 +32910,9 @@ class MainWindow(QMainWindow):
             worker_attr="_wavelet_extract_worker",
             dialog_attr="_wavelet_extract_progress_dialog",
             worker=WaveletExtractionWorker(self.db_path, request),
-            initial_message="姝ｅ湪鍑嗗鍦伴渿瀛愭尝鎻愬彇...",
-            window_title="鍦伴渿瀛愭尝鎻愬彇杩涘害",
-            busy_message="鍦伴渿瀛愭尝鎻愬彇姝ｅ湪鍚庡彴璁＄畻锛岃绛夊緟瀹屾垚鍚庡啀缁х画銆?,
+            initial_message="正在准备地震子波提取...",
+            window_title="地震子波提取进度",
+            busy_message="地震子波提取正在后台计算，请等待完成后再继续。",
             progress_slot=(
                 lambda value, message, token=int(task_token):
                 self._update_wavelet_extraction_progress(value, message)
@@ -32937,7 +32931,7 @@ class MainWindow(QMainWindow):
         return started
 
     def _update_wavelet_extraction_progress(self, value: int, message: str) -> None:
-        self._update_progress_dialog("_wavelet_extract_progress_dialog", value, message, "姝ｅ湪鎵ц鍦伴渿瀛愭尝鎻愬彇...")
+        self._update_progress_dialog("_wavelet_extract_progress_dialog", value, message, "正在执行地震子波提取...")
 
     def _persist_wavelet_extraction_result(self, result: dict) -> dict:
         resolved_result = dict(result)
@@ -32948,7 +32942,7 @@ class MainWindow(QMainWindow):
         existing_datasets = self.db.get_datasets_for_project(int(project_id), "seismic_wavelet")
         requested_name = _default_saved_wavelet_name(resolved_result)
         resolved_name = _resolve_append_dataset_name(requested_name, existing_datasets)
-        notes = "锛?.join(
+        notes = "；".join(
             part
             for part in (
                 str(resolved_result.get("extraction_method_label") or "").strip(),
@@ -32976,7 +32970,7 @@ class MainWindow(QMainWindow):
                 "wavelet_length_ms": float(_safe_float(resolved_result.get("wavelet_length_ms")) or 0.0),
                 "wavelet_sample_count": int(wavelet_values.size),
                 "result_json": _serialize_saved_wavelet_result_payload(resolved_result),
-                "notes": notes or "淇濆瓨鐨勫湴闇囧瓙娉㈡彁鍙栫粨鏋溿€?,
+                "notes": notes or "保存的地震子波提取结果。",
             },
         )
         resolved_result.update(
@@ -32991,11 +32985,11 @@ class MainWindow(QMainWindow):
         if self._active_wavelet_extract_token != int(task_token):
             self._close_wavelet_extraction_progress_dialog()
             return
-        self._close_wavelet_extraction_progress_dialog("璁＄畻瀹屾垚", 100)
+        self._close_wavelet_extraction_progress_dialog("计算完成", 100)
         try:
             result = self._persist_wavelet_extraction_result(result)
         except Exception as exc:
-            QMessageBox.warning(self, "鍦伴渿瀛愭尝鎻愬彇", f"瀛愭尝缁撴灉宸茶绠楀畬鎴愶紝浣嗕繚瀛樹负椤圭洰鏁版嵁瀵硅薄澶辫触:\n{str(exc).strip() or repr(exc)}")
+            QMessageBox.warning(self, "地震子波提取", f"子波结果已计算完成，但保存为项目数据对象失败:\n{str(exc).strip() or repr(exc)}")
         self.current_project_id = int(result.get("project_id", 0) or 0)
         self.refresh_tree()
         if self._synthetic_record_window is not None:
@@ -33011,14 +33005,14 @@ class MainWindow(QMainWindow):
         dialog.activateWindow()
         self.graphics_panel.update_properties(self._wavelet_extraction_property_rows(result))
         method_key = str(result.get("extraction_method") or "stat_autocorr")
-        method_label = str(result.get("extraction_method_label") or "鍦伴渿瀛愭尝鎻愬彇")
+        method_label = str(result.get("extraction_method_label") or "地震子波提取")
         if method_key == "well_seismic_joint":
             self.statusBar().showMessage(
-                f"{method_label}瀹屾垚: {result['well_name']} / {result['seismic_dataset_name']}  鏈€浣崇浉鍏崇郴鏁?{float(result.get('best_correlation') or 0.0):.3f}  宸蹭繚瀛樹负 {result.get('saved_dataset_name') or '-'}"
+                f"{method_label}完成: {result['well_name']} / {result['seismic_dataset_name']}  最佳相关系数 {float(result.get('best_correlation') or 0.0):.3f}  已保存为 {result.get('saved_dataset_name') or '-'}"
             )
         else:
             self.statusBar().showMessage(
-                f"{method_label}瀹屾垚: {result['seismic_dataset_name']}  涓婚浼拌 {float(result.get('dominant_frequency_hz') or 0.0):.1f} Hz  宸蹭繚瀛樹负 {result.get('saved_dataset_name') or '-'}"
+                f"{method_label}完成: {result['seismic_dataset_name']}  主频估计 {float(result.get('dominant_frequency_hz') or 0.0):.1f} Hz  已保存为 {result.get('saved_dataset_name') or '-'}"
             )
 
     def _on_wavelet_extraction_failed(self, task_token: int, message: str) -> None:
@@ -33032,20 +33026,20 @@ class MainWindow(QMainWindow):
             dialog.show()
             dialog.raise_()
             dialog.activateWindow()
-        QMessageBox.warning(self, "鍦伴渿瀛愭尝鎻愬彇", message)
+        QMessageBox.warning(self, "地震子波提取", message)
 
     def _on_wavelet_extraction_cancelled(self, task_token: int) -> None:
         if self._active_wavelet_extract_token != int(task_token):
             self._close_wavelet_extraction_progress_dialog()
             return
-        self._close_wavelet_extraction_progress_dialog("宸插彇娑?, 0)
+        self._close_wavelet_extraction_progress_dialog("已取消", 0)
         dialog = self._wavelet_extraction_dialog
         if dialog is not None:
-            dialog.set_running(False, "宸插彇娑堝湴闇囧瓙娉㈡彁鍙栦换鍔°€?)
+            dialog.set_running(False, "已取消地震子波提取任务。")
             dialog.show()
             dialog.raise_()
             dialog.activateWindow()
-        self.statusBar().showMessage("宸插彇娑堝湴闇囧瓙娉㈡彁鍙栦换鍔?)
+        self.statusBar().showMessage("已取消地震子波提取任务")
 
     def _cancel_wavelet_extraction_task(self) -> None:
         self._cancel_worker_task("_wavelet_extract_worker", "_wavelet_extract_thread")
@@ -33072,28 +33066,28 @@ class MainWindow(QMainWindow):
     def _handle_wavelet_extraction_requested(self, request: dict) -> None:
         project_id = _safe_int(request.get("project_id")) if isinstance(request, dict) else None
         if project_id is None:
-            QMessageBox.information(self, "鎻愮ず", "褰撳墠娌℃湁鍙敤浜庡瓙娉㈡彁鍙栫殑宸ュ尯銆?)
+            QMessageBox.information(self, "提示", "当前没有可用于子波提取的工区。")
             return
 
         method_key = str(request.get("method_key") or "stat_autocorr").strip().lower()
         method_labels = {
-            "stat_autocorr": "鍦伴渿缁熻娉?鑷浉鍏虫硶",
-            "stat_spectrum_match": "鍦伴渿缁熻娉?鎸箙璋卞尮閰嶆硶",
-            "well_seismic_joint": "浜曢渿鑱斿悎纭畾娉?,
+            "stat_autocorr": "地震统计法-自相关法",
+            "stat_spectrum_match": "地震统计法-振幅谱匹配法",
+            "well_seismic_joint": "井震联合确定法",
         }
-        method_label = method_labels.get(method_key, "鍦伴渿瀛愭尝鎻愬彇")
+        method_label = method_labels.get(method_key, "地震子波提取")
         seismic_option = request.get("seismic_option") if isinstance(request, dict) else None
         well_option = request.get("well_option") if isinstance(request, dict) else None
         dt_option = request.get("dt_option") if isinstance(request, dict) else None
         if not isinstance(seismic_option, dict):
-            QMessageBox.warning(self, "鎻愮ず", "璇烽€夋嫨鍦伴渿浣撱€?)
+            QMessageBox.warning(self, "提示", "请选择地震体。")
             return
         if method_key == "well_seismic_joint":
             if not isinstance(well_option, dict):
-                QMessageBox.warning(self, "鎻愮ず", "璇烽€夋嫨浜曞彿銆?)
+                QMessageBox.warning(self, "提示", "请选择井号。")
                 return
             if not isinstance(dt_option, dict):
-                QMessageBox.warning(self, "鎻愮ず", "璇烽€夋嫨鏃跺樊鏇茬嚎銆?)
+                QMessageBox.warning(self, "提示", "请选择时差曲线。")
                 return
 
         request_payload = dict(request)
@@ -33108,7 +33102,7 @@ class MainWindow(QMainWindow):
                 dialog.show()
                 dialog.raise_()
                 dialog.activateWindow()
-                self.statusBar().showMessage(f"{method_label}鏈€鏂板弬鏁板凡鍦ㄥ悗鍙拌绠楋紝缁х画绛夊緟缁撴灉鍗冲彲銆?)
+                self.statusBar().showMessage(f"{method_label}最新参数已在后台计算，继续等待结果即可。")
                 return
             self._wavelet_extract_request_token += 1
             pending_token = int(self._wavelet_extract_request_token)
@@ -33121,24 +33115,24 @@ class MainWindow(QMainWindow):
             self._update_progress_dialog(
                 "_wavelet_extract_progress_dialog",
                 0,
-                f"鍙傛暟宸叉洿鏂帮紝姝ｅ湪鍙栨秷鏃х殑{method_label}浠诲姟骞跺噯澶囨渶鏂拌绠?..",
-                "姝ｅ湪鎵ц鍦伴渿瀛愭尝鎻愬彇...",
+                f"参数宸叉洿鏂帮紝正在取消鏃х殑{method_label}任务骞跺噯澶囨渶鏂拌绠?..",
+                "正在执行地震子波提取...",
             )
             dialog = self._ensure_wavelet_extraction_dialog()
-            running_message = f"鍙傛暟宸叉洿鏂帮紝鏃т换鍔″彇娑堜腑锛屽畬鎴愬悗灏嗚嚜鍔ㄥ惎鍔ㄦ渶鏂皗method_label}..."
+            running_message = f"参数已更新，旧任务取消中，完成后将自动启动最新的{method_label}..."
             dialog.clear_result(running_message)
             dialog.set_running(True, running_message)
             dialog.show()
             dialog.raise_()
             dialog.activateWindow()
             property_rows = [
-                ("妯″潡", "鍦伴渿瀛愭尝鎻愬彇"),
-                ("鎻愬彇鏂规硶", method_label),
-                ("宸ュ尯", str(request.get("project_name") or "-")),
-                ("鐘舵€?, "鏃т换鍔″彇娑堜腑锛岀瓑寰呮渶鏂板弬鏁伴噸绠?),
+                ("模块", "地震子波提取"),
+                ("提取方法", method_label),
+                ("工区", str(request.get("project_name") or "-")),
+                ("状态", "旧任务取消中，等待最新参数重算"),
             ]
             self.graphics_panel.update_properties(property_rows)
-            self.statusBar().showMessage(f"{method_label}鍙傛暟宸叉洿鏂帮紝姝ｅ湪鍙栨秷鏃т换鍔″苟鍒囨崲鍒版渶鏂拌姹?..")
+            self.statusBar().showMessage(f"{method_label}参数已更新，正在取消旧任务并切换到最新请求...")
             return
 
         self._wavelet_extract_request_token += 1
@@ -33152,23 +33146,23 @@ class MainWindow(QMainWindow):
 
         dialog = self._ensure_wavelet_extraction_dialog()
         dialog.set_method(method_key)
-        running_message = f"鍦伴渿瀛愭尝鎻愬彇浠诲姟宸叉彁浜ゅ埌鍚庡彴锛屾鍦ㄥ噯澶噞method_label}..."
+        running_message = f"地震子波提取任务已提交到后台，正在准备{method_label}..."
         dialog.clear_result(running_message)
         dialog.set_running(True, running_message)
         dialog.show()
         dialog.raise_()
         dialog.activateWindow()
         property_rows = [
-            ("妯″潡", "鍦伴渿瀛愭尝鎻愬彇"),
-            ("鎻愬彇鏂规硶", method_label),
-            ("宸ュ尯", str(request.get("project_name") or "-")),
-            ("鍦伴渿浣?, str((seismic_option or {}).get("name") or "-")),
+            ("模块", "地震子波提取"),
+            ("提取方法", method_label),
+            ("工区", str(request.get("project_name") or "-")),
+            ("地震体", str((seismic_option or {}).get("name") or "-")),
         ]
         if method_key == "well_seismic_joint":
-            property_rows.append(("浜曞彿", str((well_option or {}).get("well_name") or "-")))
-        property_rows.append(("鐘舵€?, "鍚庡彴璁＄畻涓?))
+            property_rows.append(("井号", str((well_option or {}).get("well_name") or "-")))
+        property_rows.append(("状态", "后台计算中"))
         self.graphics_panel.update_properties(property_rows)
-        self.statusBar().showMessage(f"{method_label}姝ｅ湪鍚庡彴璁＄畻...")
+        self.statusBar().showMessage(f"{method_label}正在后台计算...")
 
     def _well_property_rows(
         self,
@@ -33180,26 +33174,26 @@ class MainWindow(QMainWindow):
     ) -> list[tuple[str, str]]:
         curve_count = sum(len(entry.get("curve_names", [])) for entry in log_entries)
         rows = [
-            ("宸ュ尯", project_name),
-            ("浜曞彿", str(well_payload.get("well_name") or "-")),
-            ("鏉ユ簮浜曚綅鏁版嵁", str(well_payload.get("dataset_name") or "-")),
+            ("工区", project_name),
+            ("井号", str(well_payload.get("well_name") or "-")),
+            ("来源井位数据", str(well_payload.get("dataset_name") or "-")),
             ("X", f"{float(_safe_float(well_payload.get('x')) or 0.0):.2f}"),
             ("Y", f"{float(_safe_float(well_payload.get('y')) or 0.0):.2f}"),
-            ("鍏宠仈杞ㄨ抗鏁?, str(len(trajectory_entries))),
-            ("娴嬩簳鏁伴噺", str(len(log_entries))),
-            ("鏇茬嚎鏁伴噺", str(curve_count)),
-            ("鏄剧ず鐘舵€?, "鏄剧ず" if is_checked else "闅愯棌"),
+            ("关联轨迹数", str(len(trajectory_entries))),
+            ("测井数量", str(len(log_entries))),
+            ("曲线数量", str(curve_count)),
+            ("显示状态", "显示" if is_checked else "隐藏"),
         ]
 
         optional_fields = [
-            ("浜曞埆", "well_group"),
-            ("鍒悕", "well_alias"),
+            ("井别", "well_group"),
+            ("别名", "well_alias"),
             ("鍗曚綅", "unit_name"),
-            ("琛ュ績娴锋嫈", "kb"),
+            ("补心海拔", "kb"),
             ("瀹岄捇浜曟繁", "max_md"),
-            ("瀹屼簳鍨傛繁", "completion_md"),
+            ("完井垂深", "completion_md"),
             ("绾害", "latitude"),
-            ("缁忓害", "longitude"),
+            ("经度", "longitude"),
         ]
         for label, field_key in optional_fields:
             value = well_payload.get(field_key)
@@ -33212,10 +33206,10 @@ class MainWindow(QMainWindow):
         if log_entries:
             log_names = [str(entry.get("dataset_name") or "").strip() for entry in log_entries if str(entry.get("dataset_name") or "").strip()]
             if log_names:
-                display_names = "銆?.join(log_names[:4])
+                display_names = "、".join(log_names[:4])
                 if len(log_names) > 4:
-                    display_names = f"{display_names} 绛?{len(log_names)} 涓?
-                rows.append(("娴嬩簳鏂囦欢", display_names))
+                    display_names = f"{display_names} 等 {len(log_names)} 个"
+                rows.append(("测井文件", display_names))
 
         return rows
 
@@ -33237,11 +33231,11 @@ class MainWindow(QMainWindow):
         visible_count: int,
     ) -> None:
         property_rows = [
-            ("宸ュ尯", project["name"]),
-            ("绫诲埆", category_label),
-            ("鐘舵€?, "姝ｅ湪鍚庡彴鍔犺浇浜曚綅鍒楄〃"),
-            ("娴嬩簳鏁伴噺", str(log_count)),
-            ("宸插嬀閫夋樉绀?, str(visible_count)),
+            ("工区", project["name"]),
+            ("类别", category_label),
+            ("状态", "正在后台加载井位列表"),
+            ("测井数量", str(log_count)),
+            ("已勾选显示", str(visible_count)),
         ]
         if self._ensure_project_seismic_view(project_id):
             self.graphics_panel.update_properties(property_rows)
@@ -33258,10 +33252,10 @@ class MainWindow(QMainWindow):
             f"{project['name']} - {category_label}",
             counts,
             [
-                f"宸ュ尯鍚嶇О: {project['name']}",
-                "浜曚綅鍒楄〃姝ｅ湪鍚庡彴鍔犺浇锛岃绋嶅€欍€?,
-                f"娴嬩簳鏁伴噺: {log_count}",
-                f"宸插嬀閫夋樉绀? {visible_count}",
+                f"工区名称: {project['name']}",
+                "井位列表正在后台加载，请稍后。",
+                f"测井数量: {log_count}",
+                f"已勾选显示: {visible_count}",
             ],
         )
         self.graphics_panel.update_properties(property_rows)
@@ -33276,12 +33270,12 @@ class MainWindow(QMainWindow):
         visible_count: int,
     ) -> None:
         property_rows = [
-            ("宸ュ尯", project["name"]),
-            ("绫诲埆", category_label),
+            ("工区", project["name"]),
+            ("类别", category_label),
             ("浜曟暟", str(len(wells))),
-            ("娴嬩簳鏁伴噺", str(log_count)),
-            ("鍏宠仈杞ㄨ抗", str(trajectory_count)),
-            ("宸插嬀閫夋樉绀?, str(visible_count)),
+            ("测井数量", str(log_count)),
+            ("关联轨迹", str(trajectory_count)),
+            ("已勾选显示", str(visible_count)),
         ]
         if self._ensure_project_seismic_view(int(project["id"])):
             self.graphics_panel.update_properties(property_rows)
@@ -33295,12 +33289,12 @@ class MainWindow(QMainWindow):
             f"{project['name']} - {category_label}",
             counts,
             [
-                f"宸ュ尯鍚嶇О: {project['name']}",
-                f"浜曚綅鎬绘暟: {len(wells)}",
-                f"娴嬩簳鏁伴噺: {log_count}",
-                f"鍏宠仈杞ㄨ抗鏁? {trajectory_count}",
-                f"宸插嬀閫夋樉绀? {visible_count}",
-                "褰撳墠宸ュ尯灏氭湭瀵煎叆鍦伴渿鏁版嵁锛屾棤娉曞彔鍔犱簳浣嶅埌鍦伴渿骞抽潰鍥俱€?,
+                f"工区名称: {project['name']}",
+                f"井位总数: {len(wells)}",
+                f"测井数量: {log_count}",
+                f"关联轨迹数: {trajectory_count}",
+                f"已勾选显示: {visible_count}",
+                "当前工区尚未导入地震数据，无法叠加井位到地震平面图。",
             ],
         )
         self.graphics_panel.update_properties(property_rows)
@@ -33310,9 +33304,9 @@ class MainWindow(QMainWindow):
         self.refresh_workspace_dashboard()
         self.graphics_panel.update_properties(
             [
-                ("绫诲瀷", "宸ヤ綔鍖?),
-                ("鏁版嵁搴?, self.db_path),
-                ("璇存槑", f"闆嗕腑绠＄悊鍦伴渿銆佹祴浜曘€佺敓浜у拰{SEISMIC_HORIZON_LABEL}銆?),
+                ("类型", "工作区"),
+                ("数据库", self.db_path),
+                ("说明", f"集中管理地震、测井、生产和{SEISMIC_HORIZON_LABEL}。"),
             ]
         )
 
@@ -33324,10 +33318,10 @@ class MainWindow(QMainWindow):
         self.graphics_panel.show_project_database_overview(project, counts)
         self.graphics_panel.update_properties(
             [
-                ("宸ュ尯鍚嶇О", project["name"]),
-                ("宸ュ尯鍖哄煙", project["area"] or "-"),
-                ("鍒涘缓鏃ユ湡", project["created_at"]),
-                ("鎻忚堪", project["description"] or "-"),
+                ("工区名称", project["name"]),
+                ("工区区域", project["area"] or "-"),
+                ("创建日期", project["created_at"]),
+                ("描述", project["description"] or "-"),
             ]
         )
 
@@ -33373,11 +33367,11 @@ class MainWindow(QMainWindow):
             self.graphics_panel.show_dataset("seismic", datasets[0])
             self.graphics_panel.update_properties(
                 [
-                    ("宸ュ尯", project["name"]),
-                    ("绫诲埆", _tree_dataset_label(dataset_type)),
-                    ("璁板綍鏁伴噺", str(len(datasets))),
-                    ("褰撳墠鏄剧ず", str(datasets[0]["name"] or "-")),
-                    ("璇存槑", "宸插垏鎹㈠埌鍦伴渿娴嬬綉鏄剧ず銆?),
+                    ("工区", project["name"]),
+                    ("类别", _tree_dataset_label(dataset_type)),
+                    ("记录数量", str(len(datasets))),
+                    ("当前显示", str(datasets[0]["name"] or "-")),
+                    ("说明", "已切换到地震测网显示。"),
                 ]
             )
             return
@@ -33386,26 +33380,26 @@ class MainWindow(QMainWindow):
             dataset_count = _dataset_collection_count(dataset_type, datasets)
             self.graphics_panel.update_properties(
                 [
-                    ("宸ュ尯", project["name"]),
-                    ("绫诲埆", category_label),
-                    ("鏉＄洰鏁伴噺", str(len(datasets))),
-                    ("缁熻鏁伴噺", f"{dataset_count} {_dataset_count_unit(dataset_type)}"),
-                    ("璇存槑", "宸茶嚜鍔ㄥ垏鎹㈠埌鍦伴渿娴嬬綉鍥俱€?),
+                    ("工区", project["name"]),
+                    ("类别", category_label),
+                    ("条目数量", str(len(datasets))),
+                    ("统计数量", f"{dataset_count} {_dataset_count_unit(dataset_type)}"),
+                    ("说明", "已自动切换到地震测网图。"),
                 ]
             )
-            self.statusBar().showMessage(f"褰撳墠绫诲埆: {category_label}锛屽凡鍒囨崲鍒板湴闇囨祴缃戝浘")
+            self.statusBar().showMessage(f"当前类别: {category_label}，已切换到地震测网图")
             return
         counts = {key: 0 for key in DATASET_META}
         dataset_count = _dataset_collection_count(dataset_type, datasets)
         category_label = _tree_dataset_label(dataset_type)
         counts[dataset_type] = dataset_count
         summary_lines = [
-            f"宸ュ尯鍚嶇О: {project['name']}",
-            f"鏁版嵁绫诲埆: {category_label}",
-            f"璁板綍鏁伴噺: {len(datasets)}",
-            f"缁熻鏁伴噺: {dataset_count} {_dataset_count_unit(dataset_type)}",
+            f"工区名称: {project['name']}",
+            f"数据类别: {category_label}",
+            f"记录数量: {len(datasets)}",
+            f"统计数量: {dataset_count} {_dataset_count_unit(dataset_type)}",
             "",
-            "褰撳墠鐩綍涓嬫暟鎹璞?",
+            "当前鐩綍涓嬫暟鎹璞?",
         ] + [f"- {row['name']}" for row in datasets]
         self.graphics_panel.show_project_overview(project, counts)
         self.graphics_panel.overview_page.update_view(
@@ -33415,10 +33409,10 @@ class MainWindow(QMainWindow):
         )
         self.graphics_panel.update_properties(
             [
-                ("宸ュ尯", project["name"]),
-                ("绫诲埆", category_label),
-                ("鏉＄洰鏁伴噺", str(len(datasets))),
-                ("缁熻鏁伴噺", f"{dataset_count} {_dataset_count_unit(dataset_type)}"),
+                ("工区", project["name"]),
+                ("类别", category_label),
+                ("条目数量", str(len(datasets))),
+                ("统计数量", f"{dataset_count} {_dataset_count_unit(dataset_type)}"),
             ]
         )
 
@@ -33444,11 +33438,11 @@ class MainWindow(QMainWindow):
         else:
             counts = self.db.get_project_dataset_counts(project_id)
             summary_lines = [
-                f"宸ュ尯鍚嶇О: {project['name']}",
-                f"褰撳墠浜曞彿: {payload.get('well_name', '-')}",
-                f"娴嬩簳鏁伴噺: {sum(len(entry.get('curve_names', [])) for entry in log_entries)}",
-                f"鍏宠仈杞ㄨ抗鏁? {len(trajectory_entries)}",
-                "褰撳墠宸ュ尯灏氭湭瀵煎叆鍦伴渿鏁版嵁锛屾棤娉曞湪鍦伴渿骞抽潰鍥句腑楂樹寒鏄剧ず浜曚綅銆?,
+                f"工区名称: {project['name']}",
+                f"当前井号: {payload.get('well_name', '-')}",
+                f"测井数量: {sum(len(entry.get('curve_names', [])) for entry in log_entries)}",
+                f"关联轨迹数: {len(trajectory_entries)}",
+                "当前工区尚未导入地震数据，无法在地震平面图中高亮显示井位。",
             ]
             self.graphics_panel.show_project_overview(project, counts)
             self.graphics_panel.overview_page.update_view(
@@ -33467,9 +33461,9 @@ class MainWindow(QMainWindow):
         )
         selected_well_count = len(self._selected_tree_well_keys(project_id))
         if selected_well_count > 1:
-            self.statusBar().showMessage(f"褰撳墠浜曟暟鎹? {payload.get('well_name', '-')}  宸查€変腑 {selected_well_count} 鍙ｄ簳")
+            self.statusBar().showMessage(f"当前浜曟暟鎹? {payload.get('well_name', '-')}  宸查€変腑 {selected_well_count} 口井")
         else:
-            self.statusBar().showMessage(f"褰撳墠浜曟暟鎹? {payload.get('well_name', '-')}")
+            self.statusBar().showMessage(f"当前浜曟暟鎹? {payload.get('well_name', '-')}")
 
     def _dataset_preview_cache_key(self, dataset_type: str, dataset: sqlite3.Row | dict) -> tuple[str, int] | None:
         dataset_id = _safe_int(_payload_get(dataset, "id", 0))
@@ -33618,8 +33612,8 @@ class MainWindow(QMainWindow):
             self.graphics_panel.update_properties(
                 self._dataset_property_rows(dataset_type, dataset_payload, preview_payload=resolved_preview)
             )
-            dataset_name = str(dataset_payload.get("name") or DATASET_META.get(dataset_type, {}).get("label", "鏁版嵁"))
-            self.statusBar().showMessage(f"褰撳墠鏁版嵁: {DATASET_META[dataset_type]['label']} / {dataset_name}")
+            dataset_name = str(dataset_payload.get("name") or DATASET_META.get(dataset_type, {}).get("label", "数据"))
+            self.statusBar().showMessage(f"当前数据: {DATASET_META[dataset_type]['label']} / {dataset_name}")
         elif dataset_type == "seismic_slice":
             self._apply_visible_wells_to_seismic_page()
 
@@ -33631,10 +33625,10 @@ class MainWindow(QMainWindow):
         message: str,
     ) -> None:
         if self._current_tree_dataset_matches(dataset_type, dataset_payload):
-            dataset_name = str(dataset_payload.get("name") or DATASET_META.get(dataset_type, {}).get("label", "鏁版嵁"))
+            dataset_name = str(dataset_payload.get("name") or DATASET_META.get(dataset_type, {}).get("label", "数据"))
             self.graphics_panel.show_dataset_error(dataset_type, dataset_name, message)
-            self.statusBar().showMessage(f"{DATASET_META[dataset_type]['label']}鍔犺浇澶辫触")
-            QMessageBox.warning(self, "鏁版嵁鍔犺浇澶辫触", message)
+            self.statusBar().showMessage(f"{DATASET_META[dataset_type]['label']}加载失败")
+            QMessageBox.warning(self, "数据加载失败", message)
     def _on_dataset_preview_prefetch_cancelled(self, cache_key: tuple[str, int]) -> None:
         return
 
@@ -33666,7 +33660,7 @@ class MainWindow(QMainWindow):
             and current_prefetch_job is not None
             and tuple(current_prefetch_job[0]) == tuple(cache_key)
         ):
-            dataset_name = str(_payload_get(dataset, "name", "") or DATASET_META.get(dataset_type, {}).get("label", "鏁版嵁"))
+            dataset_name = str(_payload_get(dataset, "name", "") or DATASET_META.get(dataset_type, {}).get("label", "数据"))
             self.graphics_panel.show_dataset_loading(dataset_type, dataset_name)
             return
 
@@ -33675,7 +33669,7 @@ class MainWindow(QMainWindow):
         token = int(self._dataset_preview_request_token)
         self._active_dataset_preview_token = token
         dataset_payload = self._dataset_payload_dict(dataset)
-        dataset_name = str(dataset_payload.get("name") or DATASET_META.get(dataset_type, {}).get("label", "鏁版嵁"))
+        dataset_name = str(dataset_payload.get("name") or DATASET_META.get(dataset_type, {}).get("label", "数据"))
         self.graphics_panel.show_dataset_loading(dataset_type, dataset_name)
 
         worker = DatasetPreviewWorker(dataset_type, dataset_payload, db_path=self.db_path)
@@ -33685,7 +33679,7 @@ class MainWindow(QMainWindow):
         thread.started.connect(worker.run)
         worker.progressChanged.connect(
             lambda _value, message, token=token:
-            self.statusBar().showMessage(str(message or "姝ｅ湪鍚庡彴鍑嗗棰勮鏁版嵁"))
+            self.statusBar().showMessage(str(message or "正在后台准备预览数据"))
             if self._active_dataset_preview_token == int(token)
             else None
         )
@@ -33717,22 +33711,22 @@ class MainWindow(QMainWindow):
         self.graphics_panel.update_properties(
             self._dataset_property_rows(dataset_type, dataset_payload, preview_payload=resolved_preview)
         )
-        dataset_name = str(dataset_payload.get("name") or DATASET_META.get(dataset_type, {}).get("label", "鏁版嵁"))
-        self.statusBar().showMessage(f"褰撳墠鏁版嵁: {DATASET_META[dataset_type]['label']} / {dataset_name}")
+        dataset_name = str(dataset_payload.get("name") or DATASET_META.get(dataset_type, {}).get("label", "数据"))
+        self.statusBar().showMessage(f"当前数据: {DATASET_META[dataset_type]['label']} / {dataset_name}")
 
     def _on_dataset_preview_failed(self, token: int, dataset_type: str, dataset_payload: dict, message: str) -> None:
         if self._active_dataset_preview_token != int(token):
             return
-        dataset_name = str(dataset_payload.get("name") or DATASET_META.get(dataset_type, {}).get("label", "鏁版嵁"))
+        dataset_name = str(dataset_payload.get("name") or DATASET_META.get(dataset_type, {}).get("label", "数据"))
         self.graphics_panel.show_dataset_error(dataset_type, dataset_name, message)
-        self.statusBar().showMessage(f"{DATASET_META[dataset_type]['label']}鍔犺浇澶辫触")
-        QMessageBox.warning(self, "鏁版嵁鍔犺浇澶辫触", message)
+        self.statusBar().showMessage(f"{DATASET_META[dataset_type]['label']}加载失败")
+        QMessageBox.warning(self, "数据加载失败", message)
 
     def _on_dataset_preview_cancelled(self, token: int, dataset_type: str, dataset_payload: dict) -> None:
         if self._active_dataset_preview_token != int(token):
             return
-        dataset_name = str(dataset_payload.get("name") or DATASET_META.get(dataset_type, {}).get("label", "鏁版嵁"))
-        self.statusBar().showMessage(f"宸插彇娑堝悗鍙板姞杞? {dataset_name}")
+        dataset_name = str(dataset_payload.get("name") or DATASET_META.get(dataset_type, {}).get("label", "数据"))
+        self.statusBar().showMessage(f"已取消后台加载: {dataset_name}")
 
     def _handle_well_trajectory_entry_tree_selection(self, payload: dict) -> None:
         project = self._tree_project_from_payload(payload)
@@ -33745,17 +33739,17 @@ class MainWindow(QMainWindow):
             self._start_dataset_preview("well_trajectory", dataset)
         self.graphics_panel.update_properties(
             [
-                ("宸ュ尯", project["name"]),
-                ("浜曞彿", payload.get("well_name", "-")),
-                ("杞ㄨ抗鏉ユ簮", payload.get("dataset_name", "-")),
-                ("杞ㄨ抗鐐规暟", str(int(payload.get("point_count", 0)))),
-                ("浜曞埆", payload.get("well_group", "-") or "-"),
-                ("浜曞埆鍚?, payload.get("well_alias", "-") or "-"),
+                ("工区", project["name"]),
+                ("井号", payload.get("well_name", "-")),
+                ("轨迹来源", payload.get("dataset_name", "-")),
+                ("轨迹点数", str(int(payload.get("point_count", 0)))),
+                ("井别", payload.get("well_group", "-") or "-"),
+                ("井别名", payload.get("well_alias", "-") or "-"),
                 ("X", f"{float(payload.get('x', 0.0)):.2f}"),
                 ("Y", f"{float(payload.get('y', 0.0)):.2f}"),
             ]
         )
-        self.statusBar().showMessage(f"褰撳墠浜曡建杩? {payload.get('well_name', '-')}")
+        self.statusBar().showMessage(f"当前井轨迹: {payload.get('well_name', '-')}")
 
     def _handle_well_log_curve_tree_selection(self, payload: dict) -> None:
         dataset = self.db.get_dataset("well_log", int(payload["dataset_id"]))
@@ -33765,7 +33759,7 @@ class MainWindow(QMainWindow):
         curve_name = str(payload.get("curve_name") or "").strip()
         self.graphics_panel.stack_tabs.setCurrentWidget(self.graphics_panel.well_strip_page)
         self.graphics_panel.update_properties(self._well_log_curve_property_rows(dataset, curve_name))
-        self.statusBar().showMessage(f"褰撳墠鏇茬嚎: {dataset['well_name']} / {curve_name}")
+        self.statusBar().showMessage(f"当前曲线: {dataset['well_name']} / {curve_name}")
 
     def _handle_dataset_tree_selection(self, payload: dict) -> None:
         dataset = self.db.get_dataset(payload["dataset_type"], payload["dataset_id"])
@@ -33778,7 +33772,7 @@ class MainWindow(QMainWindow):
             if self._show_preferred_seismic_view_for_horizon(dataset):
                 self.graphics_panel.update_properties(self._dataset_property_rows(payload["dataset_type"], dataset))
                 self.statusBar().showMessage(
-                    f"褰撳墠鏁版嵁: {DATASET_META[payload['dataset_type']]['label']} / {dataset['name']}锛屽凡鍒囨崲鍒板湴闇囨祴缃戝浘"
+                    f"当前数据: {DATASET_META[payload['dataset_type']]['label']} / {dataset['name']}，已切换到地震测网图"
                 )
                 return
         if payload["dataset_type"] == "seismic_slice":
@@ -33791,18 +33785,18 @@ class MainWindow(QMainWindow):
                     self._dataset_property_rows(payload["dataset_type"], dataset, preview_payload=cached_preview)
                 )
                 self.statusBar().showMessage(
-                    f"褰撳墠鏁版嵁: {DATASET_META[payload['dataset_type']]['label']} / {dataset['name']}锛屽凡璺宠浆鍒板湴闇囨祴缃戝浘"
+                    f"当前数据: {DATASET_META[payload['dataset_type']]['label']} / {dataset['name']}，已跳转到地震测网图"
                 )
             else:
                 self.graphics_panel.update_properties(self._dataset_property_rows(payload["dataset_type"], dataset))
-                self.statusBar().showMessage(f"鍦伴渿鍒囩墖姝ｅ湪鍚庡彴鍔犺浇: {dataset['name']}")
+                self.statusBar().showMessage(f"地震切片正在后台加载: {dataset['name']}")
             return
         self._start_dataset_preview(payload["dataset_type"], dataset)
         if payload["dataset_type"] == "seismic":
             self._apply_visible_wells_to_seismic_page()
         self.graphics_panel.update_properties(self._dataset_property_rows(payload["dataset_type"], dataset))
         self.statusBar().showMessage(
-            f"褰撳墠鏁版嵁: {DATASET_META[payload['dataset_type']]['label']} / {dataset['name']}"
+            f"当前数据: {DATASET_META[payload['dataset_type']]['label']} / {dataset['name']}"
         )
 
     def on_tree_selection_changed(self) -> None:
@@ -33838,17 +33832,17 @@ class MainWindow(QMainWindow):
         preview_payload: dict | None = None,
     ) -> list[tuple[str, str]]:
         base_rows = [
-            ("椤圭洰鍚嶇О", dataset["project_name"]),
-            ("鏁版嵁鍚嶇О", dataset["name"]),
-            ("鏂囦欢璺緞", dataset["file_path"] or "-"),
-            ("鍒涘缓鏃ユ湡", dataset["created_at"]),
-            ("璇存槑", dataset["notes"] or "-"),
+            ("项目名称", dataset["project_name"]),
+            ("数据名称", dataset["name"]),
+            ("文件路径", dataset["file_path"] or "-"),
+            ("创建日期", dataset["created_at"]),
+            ("说明", dataset["notes"] or "-"),
         ]
         if dataset_type == "seismic":
             extra_rows = [
-                ("Inline 鑼冨洿", f"{dataset['inline_min']} - {dataset['inline_max']}"),
-                ("Crossline 鑼冨洿", f"{dataset['crossline_min']} - {dataset['crossline_max']}"),
-                ("鏃堕棿鑼冨洿", f"{dataset['time_min_ms']} - {dataset['time_max_ms']} ms"),
+                ("Inline 范围", f"{dataset['inline_min']} - {dataset['inline_max']}"),
+                ("Crossline 范围", f"{dataset['crossline_min']} - {dataset['crossline_max']}"),
+                ("时间范围", f"{dataset['time_min_ms']} - {dataset['time_max_ms']} ms"),
                 ("閲囨牱闂撮殧", f"{dataset['sample_interval_ms']} ms"),
             ]
         elif dataset_type == "seismic_slice":
@@ -33856,17 +33850,17 @@ class MainWindow(QMainWindow):
             time_min_ms = float(dataset.get('time_min_ms') if isinstance(dataset, dict) else dataset['time_min_ms'])
             time_max_ms = float(dataset.get('time_max_ms') if isinstance(dataset, dict) else dataset['time_max_ms'])
             horizon_label = (
-                f"鍥哄畾鏃堕棿 {_format_ms_text(time_min_ms)} ms"
+                f"固定时间 {_format_ms_text(time_min_ms)} ms"
                 if horizon_name == "-" and abs(time_max_ms - time_min_ms) <= 1.0e-6
                 else horizon_name
             )
             extra_rows = [
-                ("鏉ユ簮鍦伴渿浣?, str(dataset.get("source_dataset_name") if isinstance(dataset, dict) else dataset["source_dataset_name"]) or "-"),
-                ("鍙傝€冨眰浣?, horizon_label),
-                ("鍋忕Щ鏃堕棿", f"{_format_ms_text(_safe_float(dataset.get('offset_ms') if isinstance(dataset, dict) else dataset['offset_ms']) or 0.0, include_sign=True)} ms"),
-                ("鏈夋晥閲囨牱鐐规暟", str(int(dataset.get("point_count") if isinstance(dataset, dict) else dataset["point_count"]))),
-                ("鍒囩墖鏃堕棿鑼冨洿", f"{time_min_ms:.1f} - {time_max_ms:.1f} ms"),
-                ("鎸箙鑼冨洿", f"{float(dataset.get('value_min') if isinstance(dataset, dict) else dataset['value_min']):.4g} - {float(dataset.get('value_max') if isinstance(dataset, dict) else dataset['value_max']):.4g}"),
+                ("来源地震体", str(dataset.get("source_dataset_name") if isinstance(dataset, dict) else dataset["source_dataset_name"]) or "-"),
+                ("参考层位", horizon_label),
+                ("偏移时间", f"{_format_ms_text(_safe_float(dataset.get('offset_ms') if isinstance(dataset, dict) else dataset['offset_ms']) or 0.0, include_sign=True)} ms"),
+                ("有效采样点数", str(int(dataset.get("point_count") if isinstance(dataset, dict) else dataset["point_count"]))),
+                ("切片时间范围", f"{time_min_ms:.1f} - {time_max_ms:.1f} ms"),
+                ("振幅范围", f"{float(dataset.get('value_min') if isinstance(dataset, dict) else dataset['value_min']):.4g} - {float(dataset.get('value_max') if isinstance(dataset, dict) else dataset['value_max']):.4g}"),
             ]
         elif dataset_type == "seismic_wavelet":
             resolved_preview = preview_payload
@@ -33874,35 +33868,35 @@ class MainWindow(QMainWindow):
                 cache_key = self._dataset_preview_cache_key(dataset_type, dataset)
                 resolved_preview = self._dataset_preview_cache.get(cache_key) if cache_key is not None else None
             extra_rows = [
-                ("鎻愬彇鏂规硶", str(dataset["method_label"] if "method_label" in dataset.keys() else "-")),
-                ("鍦伴渿浣?, str(dataset["source_dataset_name"] if "source_dataset_name" in dataset.keys() else "-")),
-                ("浜曞彿", str(dataset["well_name"] if "well_name" in dataset.keys() else "-")),
-                ("鏃跺樊鏇茬嚎", str(dataset["dt_curve_name"] if "dt_curve_name" in dataset.keys() else "-")),
-                ("瀵嗗害鏇茬嚎", str(dataset["rhob_curve_name"] if "rhob_curve_name" in dataset.keys() else "-")),
-                ("涓婚浼拌", f"{float(dataset['dominant_frequency_hz']):.1f} Hz" if 'dominant_frequency_hz' in dataset.keys() else "-"),
-                ("瀛愭尝闀垮害", f"{float(dataset['wavelet_length_ms']):.1f} ms" if 'wavelet_length_ms' in dataset.keys() else "-"),
+                ("提取方法", str(dataset["method_label"] if "method_label" in dataset.keys() else "-")),
+                ("地震体", str(dataset["source_dataset_name"] if "source_dataset_name" in dataset.keys() else "-")),
+                ("井号", str(dataset["well_name"] if "well_name" in dataset.keys() else "-")),
+                ("鏃跺樊曲线", str(dataset["dt_curve_name"] if "dt_curve_name" in dataset.keys() else "-")),
+                ("密度曲线", str(dataset["rhob_curve_name"] if "rhob_curve_name" in dataset.keys() else "-")),
+                ("主频估计", f"{float(dataset['dominant_frequency_hz']):.1f} Hz" if 'dominant_frequency_hz' in dataset.keys() else "-"),
+                ("子波长度", f"{float(dataset['wavelet_length_ms']):.1f} ms" if 'wavelet_length_ms' in dataset.keys() else "-"),
                 ("閲囨牱闂撮殧", f"{float(dataset['sample_interval_ms']):.3f} ms" if 'sample_interval_ms' in dataset.keys() else "-"),
-                ("閲囨牱鐐规暟", str(int(dataset["wavelet_sample_count"])) if "wavelet_sample_count" in dataset.keys() else "-"),
+                ("閲囨牱点数", str(int(dataset["wavelet_sample_count"])) if "wavelet_sample_count" in dataset.keys() else "-"),
             ]
             if isinstance(resolved_preview, dict) and int(resolved_preview.get("used_trace_count") or 0) > 0:
                 extra_rows.append(
                     (
-                        "缁熻閬撴暟",
+                        "统计道数",
                         f"{int(resolved_preview.get('used_trace_count') or 0)} / {int(resolved_preview.get('trace_sample_count') or 0)}",
                     )
                 )
         elif dataset_type == "well_location":
             extra_rows = [
                 ("浜曟暟", str(dataset["well_count"])),
-                ("X鑼冨洿", f"{dataset['x_min']:.2f} - {dataset['x_max']:.2f}"),
-                ("Y鑼冨洿", f"{dataset['y_min']:.2f} - {dataset['y_max']:.2f}"),
+                ("X范围", f"{dataset['x_min']:.2f} - {dataset['x_max']:.2f}"),
+                ("Y范围", f"{dataset['y_min']:.2f} - {dataset['y_max']:.2f}"),
             ]
         elif dataset_type == "well_trajectory":
             extra_rows = [
-                ("杞ㄨ抗鏁?, str(dataset["well_count"])),
-                ("杞ㄨ抗鐐规暟", str(dataset["point_count"])),
-                ("X鑼冨洿", f"{dataset['x_min']:.2f} - {dataset['x_max']:.2f}"),
-                ("Y鑼冨洿", f"{dataset['y_min']:.2f} - {dataset['y_max']:.2f}"),
+                ("轨迹数", str(dataset["well_count"])),
+                ("轨迹点数", str(dataset["point_count"])),
+                ("X范围", f"{dataset['x_min']:.2f} - {dataset['x_max']:.2f}"),
+                ("Y范围", f"{dataset['y_min']:.2f} - {dataset['y_max']:.2f}"),
             ]
         elif dataset_type == "well_log":
             resolved_preview = preview_payload
@@ -33911,28 +33905,28 @@ class MainWindow(QMainWindow):
                 resolved_preview = self._dataset_preview_cache.get(cache_key) if cache_key is not None else None
             curve_count = resolved_preview.get("curve_count") if isinstance(resolved_preview, dict) else None
             extra_rows = [
-                ("浜曞悕", dataset["well_name"] or "-"),
-                ("娣卞害鑼冨洿", f"{dataset['depth_top']} - {dataset['depth_bottom']} m"),
-                ("鏇茬嚎鏁?, str(int(curve_count)) if curve_count is not None else "-"),
+                ("井名", dataset["well_name"] or "-"),
+                ("深度范围", f"{dataset['depth_top']} - {dataset['depth_bottom']} m"),
+                ("曲线数", str(int(curve_count)) if curve_count is not None else "-"),
             ]
         elif dataset_type == "stratigraphy":
             extra_rows = [
                 ("浜曟暟", str(int(dataset["well_count"]))),
-                ("鍒嗗眰璁板綍", str(int(dataset["layer_count"]))),
-                ("灞傞《娣辨渶灏忓€?, f"{float(dataset['top_depth_min']):.2f} m"),
-                ("灞傚簳娣辨渶澶у€?, f"{float(dataset['bottom_depth_max']):.2f} m"),
+                ("分层记录", str(int(dataset["layer_count"]))),
+                ("层顶深最小值", f"{float(dataset['top_depth_min']):.2f} m"),
+                ("层底深最大值", f"{float(dataset['bottom_depth_max']):.2f} m"),
             ]
         elif dataset_type == "production":
             extra_rows = [
-                ("浜曞悕", dataset["well_name"] or "-"),
-                ("璧峰鏃ユ湡", dataset["start_date"] or "-"),
-                ("缁撴潫鏃ユ湡", dataset["end_date"] or "-"),
+                ("井名", dataset["well_name"] or "-"),
+                ("起始日期", dataset["start_date"] or "-"),
+                ("结束日期", dataset["end_date"] or "-"),
             ]
         else:
             extra_rows = [
-                (f"{SEISMIC_HORIZON_LABEL}鏈€灏忓€?, f"{dataset['z_min']}"),
-                (f"{SEISMIC_HORIZON_LABEL}鏈€澶у€?, f"{dataset['z_max']}"),
-                ("缃戞牸澶у皬", f"{dataset['grid_nx']} x {dataset['grid_ny']}"),
+                (f"{SEISMIC_HORIZON_LABEL}最小值", f"{dataset['z_min']}"),
+                (f"{SEISMIC_HORIZON_LABEL}最大值", f"{dataset['z_max']}"),
+                ("网格大小", f"{dataset['grid_nx']} x {dataset['grid_ny']}"),
             ]
         return base_rows + extra_rows
 
@@ -33946,7 +33940,7 @@ class MainWindow(QMainWindow):
     def open_project(self) -> None:
         projects = self.db.get_projects()
         if not projects:
-            QMessageBox.information(self, "鎻愮ず", "褰撳墠杩樻病鏈夊伐鍖猴紝璇峰厛鏂板缓宸ュ尯銆?)
+            QMessageBox.information(self, "提示", "当前还没有工区，请先新建工区。")
             return
 
         project_names = [project["name"] for project in projects]
@@ -33958,8 +33952,8 @@ class MainWindow(QMainWindow):
 
         project_name, ok = QInputDialog.getItem(
             self,
-            "鎵撳紑宸ュ尯",
-            "璇烽€夋嫨瑕佹墦寮€鐨勫伐鍖?,
+            "打开工区",
+            "请选择要打开的工区",
             project_names,
             current_index,
             False,
@@ -33970,7 +33964,7 @@ class MainWindow(QMainWindow):
         selected_project = next(project for project in projects if project["name"] == project_name)
         self.current_project_id = int(selected_project["id"])
         self.refresh_tree()
-        self.statusBar().showMessage(f"褰撳墠宸ュ尯: {selected_project['name']}")
+        self.statusBar().showMessage(f"当前工区: {selected_project['name']}")
 
     def manage_projects(self) -> None:
         dialog = ProjectManagementDialog(
@@ -33986,18 +33980,18 @@ class MainWindow(QMainWindow):
             self.refresh_workspace_dashboard()
 
     def create_project(self) -> None:
-        name, ok = QInputDialog.getText(self, "鏂板缓宸ュ尯", "璇疯緭鍏ュ伐鍖哄悕绉?)
+        name, ok = QInputDialog.getText(self, "新建工区", "请输入工区名称")
         if not ok or not name.strip():
             return
-        area, _ = QInputDialog.getText(self, "宸ュ尯鍖哄煙", "璇疯緭鍏ュ尯鍩熷悕绉帮紙鍙€夛級")
-        description, _ = QInputDialog.getText(self, "宸ュ尯璇存槑", "璇疯緭鍏ュ伐鍖鸿鏄庯紙鍙€夛級")
+        area, _ = QInputDialog.getText(self, "工区区域", "请输入区域名称（可选）")
+        description, _ = QInputDialog.getText(self, "工区说明", "请输入工区说明（可选）")
         try:
             project_id = self.db.create_project(name, area or "", description or "")
             self.current_project_id = int(project_id)
             self.refresh_tree()
-            self.statusBar().showMessage(f"宸插垱寤哄苟鎵撳紑宸ュ尯: {name}")
+            self.statusBar().showMessage(f"已创建并打开工区: {name}")
         except sqlite3.IntegrityError:
-            QMessageBox.warning(self, "鎻愮ず", "宸ュ尯鍚嶇О宸插瓨鍦紝璇蜂娇鐢ㄥ叾浠栧悕绉般€?)
+            QMessageBox.warning(self, "提示", "工区名称已存在，请使用其他名称。")
 
     def _update_project_metadata(self, project_id: int, name: str, area: str, description: str) -> None:
         self.db.update_project(project_id, name, area, description)
@@ -34006,35 +34000,35 @@ class MainWindow(QMainWindow):
 
     def _delete_project_with_cleanup(self, project_id: int) -> bool:
         if self._import_thread is not None:
-            QMessageBox.information(self, "鎻愮ず", "褰撳墠姝ｅ湪鎵ц鍚庡彴瀵煎叆浠诲姟锛岃绛夊緟瀵煎叆瀹屾垚鍚庡啀鍒犻櫎宸ュ尯銆?)
+            QMessageBox.information(self, "提示", "当前正在执行后台导入任务，请等待导入完成后再删除工区。")
             return False
         if self._well_load_thread is not None:
-            QMessageBox.information(self, "鎻愮ず", "褰撳墠姝ｅ湪鍚庡彴鍔犺浇浜曚綅淇℃伅锛岃绛夊緟鍔犺浇瀹屾垚鍚庡啀鍒犻櫎宸ュ尯銆?)
+            QMessageBox.information(self, "提示", "当前正在后台加载井位信息，请等待加载完成后再删除工区。")
             return False
         if self._horizon_load_thread is not None:
-            QMessageBox.information(self, "鎻愮ず", "褰撳墠姝ｅ湪鍚庡彴鍔犺浇鍦伴渿灞備綅缂撳瓨锛岃绛夊緟鍔犺浇瀹屾垚鍚庡啀鍒犻櫎宸ュ尯銆?)
+            QMessageBox.information(self, "提示", "当前正在后台加载地震层位缓存，请等待加载完成后再删除工区。")
             return False
         if self._has_dataset_preview_jobs():
-            QMessageBox.information(self, "鎻愮ず", "褰撳墠浠嶆湁鍚庡彴鏁版嵁棰勮浠诲姟姝ｅ湪鎵ц锛岃绛夊緟瀹屾垚鍚庡啀鍒犻櫎宸ュ尯銆?)
+            QMessageBox.information(self, "提示", "当前仍有后台数据预览任务正在执行，请等待完成后再删除工区。")
             return False
         if self._synthetic_record_thread is not None:
-            QMessageBox.information(self, "鎻愮ず", "鍚堟垚璁板綍姝ｅ湪鍚庡彴璁＄畻锛岃绛夊緟瀹屾垚鍚庡啀鍒犻櫎宸ュ尯銆?)
+            QMessageBox.information(self, "提示", "合成记录正在后台计算，请等待完成后再删除工区。")
             return False
         if self._wavelet_extract_thread is not None:
-            QMessageBox.information(self, "鎻愮ず", "鍦伴渿瀛愭尝鎻愬彇姝ｅ湪鍚庡彴璁＄畻锛岃绛夊緟瀹屾垚鍚庡啀鍒犻櫎宸ュ尯銆?)
+            QMessageBox.information(self, "提示", "地震子波提取正在后台计算，请等待完成后再删除工区。")
             return False
 
         project = self.db.get_project(project_id)
         if project is None:
-            QMessageBox.warning(self, "鎻愮ず", "鎵€閫夊伐鍖轰笉瀛樺湪锛屽垪琛ㄥ皢鍒锋柊銆?)
+            QMessageBox.warning(self, "提示", "所选工区不存在，列表将刷新。")
             return False
 
         counts = self.db.get_project_dataset_counts(project_id)
         total_datasets = sum(int(value) for value in counts.values())
         reply = QMessageBox.question(
             self,
-            "纭鍒犻櫎宸ュ尯",
-            f"纭畾鍒犻櫎宸ュ尯鈥渰project['name']}鈥濆悧锛焅n\n杩欎細鍚屾椂鍒犻櫎宸ュ尯涓?{total_datasets} 涓暟鎹璞★紝骞舵竻鐞嗗伐浣滃尯鍐呭彈绠＄悊鐨勬暟鎹枃浠躲€?,
+            "确认删除工区",
+            f"确定删除工区“{project['name']}”吗？\n\n这会同时删除工区中 {total_datasets} 个数据对象，并清理工作区内受管理的数据文件。",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
@@ -34058,22 +34052,22 @@ class MainWindow(QMainWindow):
         self._section_color_settings_by_project.pop(int(project_id), None)
         if self.current_project_id == int(project_id):
             self.current_project_id = None
-        self.statusBar().showMessage(f"宸插垹闄ゅ伐鍖? {project['name']}")
+        self.statusBar().showMessage(f"已删除ゅ伐鍖? {project['name']}")
         return True
 
     def create_demo_project(self) -> None:
         demo_name = f"Demo_Project_{date.today().strftime('%Y%m%d')}"
         try:
-            project_id = self.db.create_project(demo_name, "婕旂ず宸ュ尯", "鐢ㄤ簬灞曠ず鏁版嵁搴撳拰鍙鍖栬仈鍔ㄣ€?)
+            project_id = self.db.create_project(demo_name, "演示工区", "用于展示数据库和可视化联动。")
             for dataset_type in ("seismic", "well_location", "well_trajectory", "well_log", "production", "horizon"):
                 file_suffix = {"seismic": ".sgy", "well_location": ".csv", "well_trajectory": ".csv", "well_log": ".las", "production": ".csv", "horizon": ".dat"}[dataset_type]
                 label = DATASET_META[dataset_type]["label"]
                 self.db.add_dataset(dataset_type, project_id, f"{demo_name}_{label}", rf"G:\demo\{demo_name}_{label}{file_suffix}")
             self.current_project_id = int(project_id)
             self.refresh_tree()
-            self.statusBar().showMessage(f"宸插垱寤哄苟鎵撳紑婕旂ず宸ュ尯: {demo_name}")
+            self.statusBar().showMessage(f"已创建并打开演示工区: {demo_name}")
         except sqlite3.IntegrityError:
-            QMessageBox.information(self, "鎻愮ず", f"{demo_name} 宸插瓨鍦ㄣ€?)
+            QMessageBox.information(self, "提示", f"{demo_name} 已存在。")
 
     def _select_project_in_tree(self, project_id: int) -> None:
         if self.current_project_id != int(project_id):
@@ -34100,19 +34094,19 @@ class MainWindow(QMainWindow):
             return
         selected_delete_entries = self._selected_tree_well_delete_entries(item)
         menu = QMenu(self)
-        property_action = menu.addAction("浜曞睘鎬ц缃?)
+        property_action = menu.addAction("井属性设置")
         menu.addSeparator()
         checked_count = sum(1 for well_item in selected_well_items if well_item.checkState(0) == Qt.CheckState.Checked)
         unchecked_count = len(selected_well_items) - checked_count
         check_action = menu.addAction("鍕鹃€夋墍閫変簳")
-        uncheck_action = menu.addAction("鍙栨秷鍕鹃€夋墍閫変簳")
+        uncheck_action = menu.addAction("取消鍕鹃€夋墍閫変簳")
         check_action.setEnabled(unchecked_count > 0)
         uncheck_action.setEnabled(checked_count > 0)
         menu.addSeparator()
         if len(selected_delete_entries) > 1:
-            delete_action = menu.addAction(f"鎵归噺鍒犻櫎鎵€閫変簳鏁版嵁 ({len(selected_delete_entries)} 鍙?")
+            delete_action = menu.addAction(f"鎵归噺删除鎵€閫変簳数据 ({len(selected_delete_entries)} 鍙?")
         else:
-            delete_action = menu.addAction("鍒犻櫎浜曟暟鎹?)
+            delete_action = menu.addAction("删除井数据")
         selected_action = menu.exec(self.tree_widget.viewport().mapToGlobal(position))
         if selected_action is property_action:
             self._open_well_property_dialog(payload)
@@ -34159,7 +34153,7 @@ class MainWindow(QMainWindow):
             if not dataset_type or dataset_id is None:
                 return None
             return (
-                "鍒犻櫎鏁版嵁",
+                "删除数据",
                 {
                     "delete_kind": "dataset",
                     "dataset_type": dataset_type,
@@ -34169,7 +34163,7 @@ class MainWindow(QMainWindow):
             )
         if node_type == "well_log_curve":
             return (
-                "鍒犻櫎鏇茬嚎鏁版嵁",
+                "删除曲线数据",
                 {
                     "delete_kind": "well_log_curve",
                     "dataset_type": "well_log",
@@ -34181,7 +34175,7 @@ class MainWindow(QMainWindow):
             )
         if node_type == "well_trajectory_entry":
             return (
-                "鍒犻櫎杞ㄨ抗鏁版嵁",
+                "删除轨迹数据",
                 {
                     "delete_kind": "well_trajectory_entry",
                     "dataset_type": "well_trajectory",
@@ -34273,22 +34267,22 @@ class MainWindow(QMainWindow):
     def _delete_dataset_allowed(self, dataset_types: set[str]) -> bool:
         normalized_types = {str(dataset_type or "").strip() for dataset_type in dataset_types if str(dataset_type or "").strip()}
         if self._import_thread is not None:
-            QMessageBox.information(self, "鎻愮ず", "褰撳墠姝ｅ湪鎵ц鍚庡彴瀵煎叆浠诲姟锛岃绛夊緟瀵煎叆瀹屾垚鍚庡啀鍒犻櫎鏁版嵁銆?)
+            QMessageBox.information(self, "提示", "当前正在执行后台导入任务，请等待导入完成后再删除数据。")
             return False
         if self._well_load_thread is not None and "well_location" in normalized_types:
-            QMessageBox.information(self, "鎻愮ず", "褰撳墠姝ｅ湪鍚庡彴鍔犺浇浜曚綅淇℃伅锛岃绛夊緟鍔犺浇瀹屾垚鍚庡啀鍒犻櫎浜曚綅鏁版嵁銆?)
+            QMessageBox.information(self, "提示", "当前正在后台加载井位信息，请等待加载完成后再删除井位数据。")
             return False
         if self._horizon_load_thread is not None and "horizon" in normalized_types:
-            QMessageBox.information(self, "鎻愮ず", "褰撳墠姝ｅ湪鍚庡彴鍔犺浇鍦伴渿灞備綅缂撳瓨锛岃绛夊緟鍔犺浇瀹屾垚鍚庡啀鍒犻櫎灞備綅鏁版嵁銆?)
+            QMessageBox.information(self, "提示", "当前正在后台加载地震层位缓存，请等待加载完成后再删除层位数据。")
             return False
         if self._has_dataset_preview_jobs():
-            QMessageBox.information(self, "鎻愮ず", "褰撳墠浠嶆湁鍚庡彴鏁版嵁棰勮浠诲姟姝ｅ湪鎵ц锛岃绛夊緟瀹屾垚鍚庡啀鍒犻櫎鏁版嵁銆?)
+            QMessageBox.information(self, "提示", "当前仍有后台数据预览任务正在执行，请等待完成后再删除数据。")
             return False
         if self._synthetic_record_thread is not None:
-            QMessageBox.information(self, "鎻愮ず", "鍚堟垚璁板綍姝ｅ湪鍚庡彴璁＄畻锛岃绛夊緟瀹屾垚鍚庡啀鍒犻櫎鏁版嵁銆?)
+            QMessageBox.information(self, "提示", "合成记录正在后台计算，请等待完成后再删除数据。")
             return False
         if self._wavelet_extract_thread is not None:
-            QMessageBox.information(self, "鎻愮ず", "鍦伴渿瀛愭尝鎻愬彇姝ｅ湪鍚庡彴璁＄畻锛岃绛夊緟瀹屾垚鍚庡啀鍒犻櫎鏁版嵁銆?)
+            QMessageBox.information(self, "提示", "地震子波提取正在后台计算，请等待完成后再删除数据。")
             return False
         return True
 
@@ -34348,7 +34342,7 @@ class MainWindow(QMainWindow):
     def _delete_well_location_records_from_dataset(self, dataset_id: int, well_names: list[str]) -> dict:
         dataset = self.db.get_dataset("well_location", int(dataset_id))
         if dataset is None:
-            raise LookupError("浜曚綅鏁版嵁涓嶅瓨鍦ㄣ€?)
+            raise LookupError("井位数据不存在。")
 
         dataset_payload = self._dataset_payload_dict(dataset)
         records = _load_well_location_records(dataset_payload, persist_cache=False)
@@ -34358,7 +34352,7 @@ class MainWindow(QMainWindow):
             if _normalize_well_name(str(well_name or ""))
         }
         if not normalized_targets:
-            raise ValueError("鏈寚瀹氳鍒犻櫎鐨勪簳銆?)
+            raise ValueError("未指定要删除的井。")
 
         remaining_records: list[dict] = []
         removed_records: list[dict] = []
@@ -34369,7 +34363,7 @@ class MainWindow(QMainWindow):
             else:
                 remaining_records.append(dict(record))
         if not removed_records:
-            raise LookupError("鎵€閫変簳浣嶈褰曚笉瀛樺湪鎴栧凡琚垹闄ゃ€?)
+            raise LookupError("所选井位记录不存在或已被删除。")
 
         removed_well_names = [str(record.get("well_name") or "").strip() for record in removed_records]
         if not remaining_records:
@@ -34422,7 +34416,7 @@ class MainWindow(QMainWindow):
     def _delete_stratigraphy_records_from_dataset(self, dataset_id: int, well_names: list[str]) -> dict:
         dataset = self.db.get_dataset("stratigraphy", int(dataset_id))
         if dataset is None:
-            raise LookupError("鍦板眰鏁版嵁涓嶅瓨鍦ㄣ€?)
+            raise LookupError("地层数据不存在。")
 
         dataset_payload = self._dataset_payload_dict(dataset)
         records = _load_stratigraphy_records(dataset_payload, persist_cache=False)
@@ -34432,7 +34426,7 @@ class MainWindow(QMainWindow):
             if _normalize_well_name(str(well_name or ""))
         }
         if not normalized_targets:
-            raise ValueError("鏈寚瀹氳鍒犻櫎鐨勪簳銆?)
+            raise ValueError("未指定要删除的井。")
 
         remaining_records: list[dict] = []
         removed_records: list[dict] = []
@@ -34443,7 +34437,7 @@ class MainWindow(QMainWindow):
             else:
                 remaining_records.append(dict(record))
         if not removed_records:
-            raise LookupError("鎵€閫夊垎灞傝褰曚笉瀛樺湪鎴栧凡琚垹闄ゃ€?)
+            raise LookupError("所选分层记录不存在或已被删除。")
 
         removed_well_names = [str(record.get("well_name") or "").strip() for record in removed_records]
         if not remaining_records:
@@ -34536,9 +34530,9 @@ class MainWindow(QMainWindow):
                         "well_names": list(matched_well_names),
                         "node_count": int(len(matched_well_names)),
                         "label": (
-                            f"浜曚綅 / {matched_well_names[0]}"
+                            f"井位 / {matched_well_names[0]}"
                             if len(matched_well_names) == 1
-                            else f"浜曚綅 / {dataset_name or '-'} / {len(matched_well_names)} 鍙ｄ簳"
+                            else f"井位 / {dataset_name or '-'} / {len(matched_well_names)} 口井"
                         ),
                     }
                 )
@@ -34598,9 +34592,9 @@ class MainWindow(QMainWindow):
                         "well_names": list(matched_well_names),
                         "node_count": int(len(trajectory_keys)),
                         "label": (
-                            f"浜曡建杩?/ {matched_well_names[0]}"
+                            f"井轨迹 / {matched_well_names[0]}"
                             if len(matched_well_names) == 1 and len(trajectory_keys) == 1
-                            else f"浜曡建杩?/ {dataset_name or '-'} / {len(trajectory_keys)} 鏉?
+                            else f"井轨迹 / {dataset_name or '-'} / {len(trajectory_keys)} 条"
                         ),
                     }
                 )
@@ -34636,9 +34630,9 @@ class MainWindow(QMainWindow):
                         "well_names": list(matched_well_names),
                         "node_count": int(matched_record_count),
                         "label": (
-                            f"鍦拌川鍒嗗眰 / {matched_well_names[0]}"
+                            f"地质分层 / {matched_well_names[0]}"
                             if len(matched_well_names) == 1 and matched_record_count == 1
-                            else f"鍦拌川鍒嗗眰 / {dataset_name or '-'} / {matched_record_count} 鏉?
+                            else f"地质分层 / {dataset_name or '-'} / {matched_record_count} 条"
                         ),
                     }
                 )
@@ -34692,7 +34686,7 @@ class MainWindow(QMainWindow):
 
         operations, unmatched_well_names = self._build_well_delete_operations(well_entries)
         if not operations:
-            QMessageBox.warning(self, "鎻愮ず", "鎵€閫変簳鐨勫叧鑱旀暟鎹笉瀛樺湪锛岃祫婧愭爲灏嗗埛鏂般€?)
+            QMessageBox.warning(self, "提示", "所选井的关联数据不存在，资源树将刷新。")
             self.refresh_tree()
             self.refresh_workspace_dashboard()
             self._apply_visible_wells_to_seismic_page()
@@ -34703,24 +34697,24 @@ class MainWindow(QMainWindow):
 
         selected_well_names = [str(entry.get("well_name") or "").strip() or "-" for entry in well_entries]
         if len(well_entries) == 1:
-            confirm_title = "纭鍒犻櫎浜曟暟鎹?
+            confirm_title = "确认删除井数据"
             preview_lines = [f"- {operation['label']}" for operation in operations[:12]]
             if len(operations) > 12:
-                preview_lines.append(f"... 鍙︽湁 {len(operations) - 12} 椤瑰叧鑱旀暟鎹?)
+                preview_lines.append(f"... 另有 {len(operations) - 12} 项关联数据")
             confirm_text = (
-                f"纭畾鍒犻櫎浜曗€渰selected_well_names[0]}鈥濆強鍏舵墍灞炲叏閮ㄥ叧鑱旀暟鎹悧锛焅n\n"
-                "杩欎細鍒犻櫎璇ヤ簳鍦ㄦ暟鎹簱涓殑浜曚綅銆佹祴浜曘€佽建杩广€佸垎灞傘€佺敓浜у強瀛愭尝绛夊叧鑱旀暟鎹€?
+                f"确定删除井“{selected_well_names[0]}”及其所属全部关联数据吗？\n\n"
+                "这会删除该井在数据库中的井位、测井、轨迹、分层、生产及子波等关联数据。"
             )
             if preview_lines:
                 confirm_text += "\n\n灏嗗垹闄わ細\n" + "\n".join(preview_lines)
         else:
-            confirm_title = "纭鎵归噺鍒犻櫎浜曟暟鎹?
+            confirm_title = "确认批量删除井数据"
             preview_lines = [f"- {well_name}" for well_name in selected_well_names[:12]]
             if len(selected_well_names) > 12:
-                preview_lines.append(f"... 鍙︽湁 {len(selected_well_names) - 12} 鍙ｄ簳")
+                preview_lines.append(f"... 另有 {len(selected_well_names) - 12} 口井")
             confirm_text = (
-                f"纭畾鎵归噺鍒犻櫎鎵€閫?{len(selected_well_names)} 鍙ｄ簳鍙婂叾鎵€灞炲叏閮ㄥ叧鑱旀暟鎹悧锛焅n\n"
-                "鍒犻櫎瀹屾垚鍚庝細绔嬪埢鍒锋柊璧勬簮鏍戝垪琛ㄣ€?
+                f"纭畾鎵归噺删除鎵€閫?{len(selected_well_names)} 口井鍙婂叾鎵€灞炲叏閮ㄥ叧鑱旀暟鎹悧锛焅n\n"
+                "删除完成后会立即刷新资源树列表。"
             )
             if preview_lines:
                 confirm_text += "\n\n鎵€閫変簳锛歕n" + "\n".join(preview_lines)
@@ -34775,7 +34769,7 @@ class MainWindow(QMainWindow):
                         list(operation.get("well_names", [])),
                     )
                 else:
-                    raise ValueError(f"涓嶆敮鎸佺殑鍒犻櫎绫诲瀷: {delete_kind}")
+                    raise ValueError(f"不支持的删除类型: {delete_kind}")
 
                 successful_operations.append(dict(operation))
                 project_id = int(_safe_int(operation.get("project_id"), 0) or 0)
@@ -34814,53 +34808,53 @@ class MainWindow(QMainWindow):
 
         successful_well_count = len(successful_wells)
         if not successful_operations and failure_lines:
-            QMessageBox.warning(self, "鍒犻櫎澶辫触", "\n".join(["浠ヤ笅浜曞叧鑱旀暟鎹垹闄ゅけ璐ワ細", *failure_lines[:20]]))
+            QMessageBox.warning(self, "删除失败", "\n".join(["以下井关联数据删除失败：", *failure_lines[:20]]))
             return
 
         if failure_lines:
-            summary_lines = [f"鎴愬姛鍒犻櫎 {successful_well_count} 鍙ｄ簳鐨勫叧鑱旀暟鎹€?]
+            summary_lines = [f"成功删除 {successful_well_count} 口井的关联数据。"]
             if missing_count > 0:
-                summary_lines.append(f"鍙︽湁 {missing_count} 椤瑰叧鑱旀暟鎹凡涓嶅瓨鍦紝璧勬簮鏍戝凡鍒锋柊銆?)
+                summary_lines.append(f"另有 {missing_count} 项关联数据已不存在，资源树已刷新。")
             if unmatched_well_names:
-                summary_lines.append(f"鏈尮閰嶅埌鍏宠仈鏁版嵁鐨勪簳锛歿'銆?.join(unmatched_well_names[:8])}")
+                summary_lines.append(f"未匹配到关联数据的井：{'、'.join(unmatched_well_names[:8])}")
             summary_lines.append("")
-            summary_lines.append("浠ヤ笅椤圭洰鍒犻櫎澶辫触锛?)
+            summary_lines.append("以下项目删除失败：")
             summary_lines.extend(failure_lines[:20])
             if len(failure_lines) > 20:
-                summary_lines.append(f"... 鍙︽湁 {len(failure_lines) - 20} 椤瑰け璐?)
-            QMessageBox.warning(self, "鎵归噺鍒犻櫎缁撴灉", "\n".join(summary_lines))
+                summary_lines.append(f"... 另有 {len(failure_lines) - 20} 项失败")
+            QMessageBox.warning(self, "批量删除结果", "\n".join(summary_lines))
             self.statusBar().showMessage(
-                f"浜曟暟鎹壒閲忓垹闄ゅ畬鎴愶紝鎴愬姛 {successful_well_count} 鍙ｄ簳锛屽け璐?{len(failure_lines)} 椤?
+                f"井数据批量删除完成，成功 {successful_well_count} 口井，失败 {len(failure_lines)} 项"
             )
             return
 
         if not successful_operations and (missing_count > 0 or unmatched_well_names):
-            QMessageBox.information(self, "鎻愮ず", "鎵€閫変簳鐨勫叧鑱旀暟鎹凡涓嶅瓨鍦紝璧勬簮鏍戝凡鍒锋柊銆?)
-            self.statusBar().showMessage("璧勬簮鏍戝凡鍒锋柊")
+            QMessageBox.information(self, "提示", "所选井的关联数据已不存在，资源树已刷新。")
+            self.statusBar().showMessage("资源树已刷新")
             return
 
         if missing_count > 0 or unmatched_well_names:
             detail_lines = []
             if missing_count > 0:
-                detail_lines.append(f"鍙︽湁 {missing_count} 椤瑰叧鑱旀暟鎹凡涓嶅瓨鍦ㄣ€?)
+                detail_lines.append(f"另有 {missing_count} 项关联数据已不存在。")
             if unmatched_well_names:
-                detail_lines.append(f"鏈尮閰嶅埌鍏宠仈鏁版嵁鐨勪簳锛歿'銆?.join(unmatched_well_names[:8])}")
+                detail_lines.append(f"未匹配到关联数据的井：{'、'.join(unmatched_well_names[:8])}")
             QMessageBox.information(
                 self,
-                "鎻愮ず",
-                f"宸叉垚鍔熷垹闄?{successful_well_count} 鍙ｄ簳鐨勫叧鑱旀暟鎹€俓n\n" + "\n".join(detail_lines),
+                "提示",
+                f"宸叉垚鍔熷垹闄?{successful_well_count} 口井鐨勫叧鑱旀暟鎹€俓n\n" + "\n".join(detail_lines),
             )
 
         if successful_well_count == 1:
             display_name = next(iter(successful_wells.values()), selected_well_names[0])
-            self.statusBar().showMessage(f"宸插垹闄や簳鏁版嵁: {display_name}")
+            self.statusBar().showMessage(f"已删除井数据: {display_name}")
         else:
-            self.statusBar().showMessage(f"宸叉壒閲忓垹闄?{successful_well_count} 鍙ｄ簳鐨勫叧鑱旀暟鎹?)
+            self.statusBar().showMessage(f"已批量删除 {successful_well_count} 口井的关联数据")
 
     def _delete_well_log_curves_from_dataset(self, dataset_id: int, curve_names: list[str]) -> dict:
         dataset = self.db.get_dataset("well_log", int(dataset_id))
         if dataset is None:
-            raise LookupError("娴嬩簳鏁版嵁涓嶅瓨鍦ㄣ€?)
+            raise LookupError("测井数据不存在。")
 
         try:
             payload = json.loads(dataset["curves_json"] or "{}")
@@ -34879,7 +34873,7 @@ class MainWindow(QMainWindow):
             requested_curve_names.append(normalized_name)
 
         if not requested_curve_names:
-            raise ValueError("鏈寚瀹氳鍒犻櫎鐨勬洸绾裤€?)
+            raise ValueError("未指定要删除的曲线。")
 
         ordered_curve_names = _well_log_curve_order(payload)
         existing_curve_names = [
@@ -34888,7 +34882,7 @@ class MainWindow(QMainWindow):
             if curve_name in ordered_curve_names and isinstance(payload.get(curve_name), list)
         ]
         if not existing_curve_names:
-            raise LookupError("鎵€閫夋洸绾夸笉瀛樺湪鎴栧凡琚垹闄ゃ€?)
+            raise LookupError("所选曲线不存在或已被删除。")
 
         updated_payload = dict(payload)
         updated_units = dict(payload.get("__units__", {})) if isinstance(payload.get("__units__", {}), dict) else {}
@@ -34955,7 +34949,7 @@ class MainWindow(QMainWindow):
     def _delete_well_trajectory_entries_from_dataset(self, dataset_id: int, trajectory_keys: list[str]) -> dict:
         dataset = self.db.get_dataset("well_trajectory", int(dataset_id))
         if dataset is None:
-            raise LookupError("浜曡建杩规暟鎹笉瀛樺湪銆?)
+            raise LookupError("井轨迹数据不存在。")
 
         dataset_payload = self._dataset_payload_dict(dataset)
         records = _load_well_trajectory_records(dataset_payload, persist_cache=False)
@@ -34969,7 +34963,7 @@ class MainWindow(QMainWindow):
             requested_keys.append(normalized_key)
 
         if not requested_keys:
-            raise ValueError("鏈寚瀹氳鍒犻櫎鐨勮建杩广€?)
+            raise ValueError("未指定要删除的轨迹。")
 
         remaining_records: list[dict] = []
         removed_records: list[dict] = []
@@ -34985,7 +34979,7 @@ class MainWindow(QMainWindow):
                 remaining_records.append(dict(record))
 
         if not removed_records:
-            raise LookupError("鎵€閫夎建杩逛笉瀛樺湪鎴栧凡琚垹闄ゃ€?)
+            raise LookupError("所选轨迹不存在或已被删除。")
 
         self._dataset_preview_cache.pop(("well_trajectory", int(dataset_id)), None)
         if not remaining_records:
@@ -35065,28 +35059,28 @@ class MainWindow(QMainWindow):
             datasets_to_delete.append((payload["dataset_type"], dataset))
 
         if not datasets_to_delete:
-            QMessageBox.warning(self, "鎻愮ず", "鎵€閫夋暟鎹笉瀛樺湪锛屽垪琛ㄥ皢鍒锋柊銆?)
+            QMessageBox.warning(self, "提示", "所选数据不存在，列表将刷新。")
             self.refresh_tree()
             return
 
         if len(datasets_to_delete) == 1:
             dataset_type, dataset = datasets_to_delete[0]
-            confirm_title = "纭鍒犻櫎"
+            confirm_title = "确认删除"
             confirm_text = (
-                f"纭畾鍒犻櫎鈥渰dataset['name']}鈥濆悧锛焅n\n"
-                "杩欎細鍚屾椂绉婚櫎鏁版嵁搴撹褰曪紝骞舵竻鐞嗗伐浣滃尯鍐呭彈绠＄悊鐨勬暟鎹枃浠躲€?
+                f"确定删除“{dataset['name']}”吗？\n\n"
+                "这会同时移除数据库记录，并清理工作区内受管理的数据文件。"
             )
         else:
-            confirm_title = "纭鎵归噺鍒犻櫎"
+            confirm_title = "确认鎵归噺删除"
             preview_lines = [
                 f"- {DATASET_META[dataset_type]['label']} / {dataset['name']}"
                 for dataset_type, dataset in datasets_to_delete[:12]
             ]
             if len(datasets_to_delete) > 12:
-                preview_lines.append(f"... 鍙︽湁 {len(datasets_to_delete) - 12} 椤规暟鎹皢琚垹闄?)
+                preview_lines.append(f"... 另有 {len(datasets_to_delete) - 12} 项数据将被删除")
             confirm_text = (
-                f"纭畾鎵归噺鍒犻櫎鎵€閫?{len(datasets_to_delete)} 椤规暟鎹悧锛焅n\n"
-                "杩欎細鍚屾椂绉婚櫎鏁版嵁搴撹褰曪紝骞舵竻鐞嗗伐浣滃尯鍐呭彈绠＄悊鐨勬暟鎹枃浠躲€?
+                f"纭畾鎵归噺删除鎵€閫?{len(datasets_to_delete)} 椤规暟鎹悧锛焅n\n"
+                "这会同时移除数据库记录，并清理工作区内受管理的数据文件。"
             )
             if preview_lines:
                 confirm_text += "\n\n" + "\n".join(preview_lines)
@@ -35115,7 +35109,7 @@ class MainWindow(QMainWindow):
                 )
 
         if not deleted_entries and failure_lines:
-            QMessageBox.warning(self, "鍒犻櫎澶辫触", "\n".join(["浠ヤ笅鏁版嵁鍒犻櫎澶辫触锛?, *failure_lines[:20]]))
+            QMessageBox.warning(self, "删除失败", "\n".join(["以下数据删除失败：", *failure_lines[:20]]))
             self.refresh_tree()
             self.refresh_workspace_dashboard()
             self._apply_visible_wells_to_seismic_page()
@@ -35130,25 +35124,25 @@ class MainWindow(QMainWindow):
             self._apply_visible_wells_to_seismic_page()
 
         if failure_lines:
-            summary_lines = [f"鎴愬姛鍒犻櫎 {len(deleted_entries)} 椤规暟鎹€?]
+            summary_lines = [f"成功删除 {len(deleted_entries)} 项数据。"]
             if missing_count > 0:
-                summary_lines.append(f"鍙︽湁 {missing_count} 椤规暟鎹凡涓嶅瓨鍦紝璧勬簮鏍戝凡鍒锋柊銆?)
+                summary_lines.append(f"另有 {missing_count} 项数据已不存在，资源树已刷新。")
             summary_lines.append("")
-            summary_lines.append("浠ヤ笅鏁版嵁鍒犻櫎澶辫触锛?)
+            summary_lines.append("以下数据删除失败：")
             summary_lines.extend(failure_lines[:20])
             if len(failure_lines) > 20:
-                summary_lines.append(f"... 鍙︽湁 {len(failure_lines) - 20} 椤瑰垹闄ゅけ璐?)
-            QMessageBox.warning(self, "鎵归噺鍒犻櫎缁撴灉", "\n".join(summary_lines))
-            self.statusBar().showMessage(f"鎵归噺鍒犻櫎瀹屾垚锛屾垚鍔?{len(deleted_entries)} 椤癸紝澶辫触 {len(failure_lines)} 椤?)
+                summary_lines.append(f"... 另有 {len(failure_lines) - 20} 项删除失败")
+            QMessageBox.warning(self, "批量删除结果", "\n".join(summary_lines))
+            self.statusBar().showMessage(f"批量删除完成，成功 {len(deleted_entries)} 项，失败 {len(failure_lines)} 项")
             return
 
         if missing_count > 0:
-            QMessageBox.information(self, "鎻愮ず", f"鎴愬姛鍒犻櫎 {len(deleted_entries)} 椤规暟鎹紝鍙︽湁 {missing_count} 椤瑰凡涓嶅瓨鍦ㄣ€?)
+            QMessageBox.information(self, "提示", f"成功删除 {len(deleted_entries)} 项数据，另有 {missing_count} 项已不存在。")
         if len(deleted_entries) == 1:
             dataset_type, dataset = deleted_entries[0]
-            self.statusBar().showMessage(f"宸插垹闄DATASET_META[dataset_type]['label']}: {dataset['name']}")
+            self.statusBar().showMessage(f"已删除 {DATASET_META[dataset_type]['label']}: {dataset['name']}")
         else:
-            self.statusBar().showMessage(f"宸叉壒閲忓垹闄?{len(deleted_entries)} 椤规暟鎹?)
+            self.statusBar().showMessage(f"已批量删除 {len(deleted_entries)} 项数据")
 
     def _build_tree_delete_operation_groups(self, payloads: list[dict]) -> list[dict]:
         normalized_payloads: list[dict] = []
@@ -35279,9 +35273,9 @@ class MainWindow(QMainWindow):
                         "curve_names": list(existing_curve_names),
                         "node_count": int(len(existing_curve_names)),
                         "label": (
-                            f"娴嬩簳鏇茬嚎 / {well_name} / {existing_curve_names[0]}"
+                            f"测井曲线 / {well_name} / {existing_curve_names[0]}"
                             if len(existing_curve_names) == 1
-                            else f"娴嬩簳鏇茬嚎 / {well_name or dataset['name']} / {len(existing_curve_names)} 鏉?
+                            else f"测井曲线 / {well_name or dataset['name']} / {len(existing_curve_names)} 条"
                         ),
                     }
                 )
@@ -35316,9 +35310,9 @@ class MainWindow(QMainWindow):
                         "well_names": list(matched_well_names),
                         "node_count": int(len(matched_keys)),
                         "label": (
-                            f"浜曡建杩?/ {matched_well_names[0]} / {dataset['name']}"
+                            f"井轨迹 / {matched_well_names[0]} / {dataset['name']}"
                             if len(matched_keys) == 1
-                            else f"浜曡建杩?/ {dataset['name']} / {len(matched_keys)} 鏉?
+                            else f"井轨迹 / {dataset['name']} / {len(matched_keys)} 条"
                         ),
                     }
                 )
@@ -35337,7 +35331,7 @@ class MainWindow(QMainWindow):
             )
 
         if not prepared_operations:
-            QMessageBox.warning(self, "鎻愮ず", "鎵€閫夎妭鐐规暟鎹笉瀛樺湪锛岃祫婧愭爲灏嗗埛鏂般€?)
+            QMessageBox.warning(self, "提示", "所选节点数据不存在，资源树将刷新。")
             self.refresh_tree()
             self.refresh_workspace_dashboard()
             self._apply_visible_wells_to_seismic_page()
@@ -35347,47 +35341,47 @@ class MainWindow(QMainWindow):
             operation = prepared_operations[0]
             delete_kind = operation["delete_kind"]
             if delete_kind == "dataset":
-                confirm_title = "纭鍒犻櫎"
+                confirm_title = "确认删除"
                 confirm_text = (
-                    f"纭畾鍒犻櫎鈥渰operation['dataset_name']}鈥濆悧锛焅n\n"
-                    "杩欎細鍚屾椂绉婚櫎鏁版嵁搴撹褰曪紝骞舵竻鐞嗗伐浣滃尯鍐呭彈绠＄悊鐨勬暟鎹枃浠躲€?
+                    f"确定删除“{operation['dataset_name']}”吗？\n\n"
+                    "这会同时移除数据库记录，并清理工作区内受管理的数据文件。"
                 )
             elif delete_kind == "well_log_curve":
                 curve_names = operation.get("curve_names", [])
                 if len(curve_names) == 1:
                     confirm_text = (
-                        f"纭畾鍒犻櫎鏇茬嚎鈥渰curve_names[0]}鈥濆悧锛焅n\n"
-                        "杩欏彧浼氬垹闄ゅ綋鍓嶆洸绾挎暟鎹紝涓嶄細鍒犻櫎鎵€灞炰簳鐨勫叾浠栨洸绾裤€?
+                        f"确定删除曲线“{curve_names[0]}”吗？\n\n"
+                        "这只会删除当前曲线数据，不会删除所属井的其他曲线。"
                     )
                 else:
                     confirm_text = (
-                        f"纭畾鍒犻櫎浜曗€渰operation.get('well_name') or operation.get('dataset_name') or '-'}鈥濅腑鐨?"
-                        f"{len(curve_names)} 鏉￠€変腑鏇茬嚎鍚楋紵\n\n"
-                        "杩欏彧浼氬垹闄ゅ綋鍓嶉€変腑鐨勬洸绾挎暟鎹紝涓嶄細鍒犻櫎璇ヤ簳鐨勫叾浠栨湭閫夋洸绾裤€?
+                        f"确定删除井“{operation.get('well_name') or operation.get('dataset_name') or '-'}”中的"
+                        f"{len(curve_names)} 条选中曲线吗？\n\n"
+                        "这只会删除当前选中的曲线数据，不会删除该井的其他未选曲线。"
                     )
-                confirm_title = "纭鍒犻櫎鏇茬嚎"
+                confirm_title = "确认删除曲线"
             else:
                 trajectory_count = int(operation.get("node_count", 0))
                 if trajectory_count == 1:
                     display_name = (operation.get("well_names") or [""])[0] or operation.get("dataset_name") or "-"
                     confirm_text = (
-                        f"纭畾鍒犻櫎杞ㄨ抗鈥渰display_name}鈥濆悧锛焅n\n"
-                        "杩欏彧浼氬垹闄ゅ綋鍓嶈建杩规暟鎹紝涓嶄細鍒犻櫎鍚屾暟鎹簮涓殑鍏朵粬杞ㄨ抗銆?
+                        f"确定删除轨迹“{display_name}”吗？\n\n"
+                        "这只会删除当前轨迹数据，不会删除同数据源中的其他轨迹。"
                     )
                 else:
                     confirm_text = (
-                        f"纭畾鍒犻櫎鏁版嵁闆嗏€渰operation.get('dataset_name') or '-'}鈥濅腑鐨?{trajectory_count} 鏉￠€変腑杞ㄨ抗鍚楋紵\n\n"
-                        "杩欏彧浼氬垹闄ゅ綋鍓嶉€変腑鐨勮建杩规暟鎹紝涓嶄細鍒犻櫎鍚屾暟鎹簮涓殑鍏朵粬杞ㄨ抗銆?
+                        f"确定删除数据集“{operation.get('dataset_name') or '-'}”中的 {trajectory_count} 条选中轨迹吗？\n\n"
+                        "这只会删除当前选中的轨迹数据，不会删除同数据源中的其他轨迹。"
                     )
-                confirm_title = "纭鍒犻櫎杞ㄨ抗"
+                confirm_title = "确认删除轨迹"
         else:
-            confirm_title = "纭鎵归噺鍒犻櫎"
+            confirm_title = "确认批量删除"
             preview_lines = [f"- {operation['label']}" for operation in prepared_operations[:12]]
             if len(prepared_operations) > 12:
-                preview_lines.append(f"... 鍙︽湁 {len(prepared_operations) - 12} 椤硅妭鐐?)
+                preview_lines.append(f"... 另有 {len(prepared_operations) - 12} 个节点")
             confirm_text = (
-                f"纭畾鎵归噺鍒犻櫎鎵€閫?{sum(int(operation.get('node_count', 0)) for operation in prepared_operations)} 涓妭鐐瑰悧锛焅n\n"
-                "鍙細鍒犻櫎褰撳墠閫変腑鑺傜偣鍙婂叾涓嬪睘鍏宠仈鏁版嵁銆?
+                f"确定批量删除所选 {sum(int(operation.get('node_count', 0)) for operation in prepared_operations)} 个节点吗？\n\n"
+                "只会删除当前选中节点及其下属关联数据。"
             )
             if preview_lines:
                 confirm_text += "\n\n" + "\n".join(preview_lines)
@@ -35445,66 +35439,66 @@ class MainWindow(QMainWindow):
 
         successful_node_count = sum(int(operation.get("node_count", 0)) for operation in successful_operations)
         if not successful_operations and failure_lines:
-            QMessageBox.warning(self, "鍒犻櫎澶辫触", "\n".join(["浠ヤ笅鑺傜偣鍒犻櫎澶辫触锛?, *failure_lines[:20]]))
+            QMessageBox.warning(self, "删除失败", "\n".join(["以下节点删除失败：", *failure_lines[:20]]))
             return
 
         if failure_lines:
-            summary_lines = [f"鎴愬姛鍒犻櫎 {successful_node_count} 涓妭鐐广€?]
+            summary_lines = [f"成功删除 {successful_node_count} 个节点。"]
             if missing_count > 0:
-                summary_lines.append(f"鍙︽湁 {missing_count} 涓妭鐐瑰凡涓嶅瓨鍦紝璧勬簮鏍戝凡鍒锋柊銆?)
+                summary_lines.append(f"另有 {missing_count} 个节点已不存在，资源树已刷新。")
             summary_lines.append("")
-            summary_lines.append("浠ヤ笅鑺傜偣鍒犻櫎澶辫触锛?)
+            summary_lines.append("以下节点删除失败：")
             summary_lines.extend(failure_lines[:20])
             if len(failure_lines) > 20:
-                summary_lines.append(f"... 鍙︽湁 {len(failure_lines) - 20} 椤瑰け璐?)
-            QMessageBox.warning(self, "鎵归噺鍒犻櫎缁撴灉", "\n".join(summary_lines))
+                summary_lines.append(f"... 另有 {len(failure_lines) - 20} 项失败")
+            QMessageBox.warning(self, "批量删除结果", "\n".join(summary_lines))
             self.statusBar().showMessage(
-                f"鎵归噺鍒犻櫎瀹屾垚锛屾垚鍔?{successful_node_count} 涓妭鐐癸紝澶辫触 {len(failure_lines)} 椤?
+                f"批量删除完成，成功 {successful_node_count} 个节点，失败 {len(failure_lines)} 项"
             )
             return
 
         if not successful_operations and missing_count > 0:
-            QMessageBox.information(self, "鎻愮ず", f"鎵€閫?{missing_count} 涓妭鐐瑰凡涓嶅瓨鍦紝璧勬簮鏍戝凡鍒锋柊銆?)
-            self.statusBar().showMessage("璧勬簮鏍戝凡鍒锋柊")
+            QMessageBox.information(self, "提示", f"所选 {missing_count} 个节点已不存在，资源树已刷新。")
+            self.statusBar().showMessage("资源树已刷新")
             return
 
         if missing_count > 0:
             QMessageBox.information(
                 self,
-                "鎻愮ず",
-                f"宸叉垚鍔熷垹闄?{successful_node_count} 涓妭鐐癸紝鍙︽湁 {missing_count} 涓妭鐐瑰凡涓嶅瓨鍦ㄣ€?,
+                "提示",
+                f"已成功删除 {successful_node_count} 个节点，另有 {missing_count} 个节点已不存在。",
             )
         if len(successful_operations) == 1:
             operation = successful_operations[0]
             if operation["delete_kind"] == "dataset":
-                self.statusBar().showMessage(f"宸插垹闄?{operation['label']}")
+                self.statusBar().showMessage(f"已删除 {operation['label']}")
             elif operation["delete_kind"] == "well_log_curve":
                 curve_names = operation.get("curve_names", [])
                 if len(curve_names) == 1:
                     self.statusBar().showMessage(
-                        f"宸插垹闄ゆ洸绾? {operation.get('well_name') or '-'} / {curve_names[0]}"
+                        f"已删除曲线 {operation.get('well_name') or '-'} / {curve_names[0]}"
                     )
                 else:
                     self.statusBar().showMessage(
-                        f"宸插垹闄?{len(curve_names)} 鏉℃洸绾? {operation.get('well_name') or operation.get('dataset_name') or '-'}"
+                        f"已删除 {len(curve_names)} 条曲线 / {operation.get('well_name') or operation.get('dataset_name') or '-'}"
                     )
             else:
                 trajectory_count = int(operation.get("node_count", 0))
                 if trajectory_count == 1:
                     display_name = (operation.get("well_names") or [""])[0] or operation.get("dataset_name") or "-"
-                    self.statusBar().showMessage(f"宸插垹闄よ建杩? {display_name}")
+                    self.statusBar().showMessage(f"已删除轨迹 {display_name}")
                 else:
                     self.statusBar().showMessage(
-                        f"宸插垹闄?{trajectory_count} 鏉¤建杩? {operation.get('dataset_name') or '-'}"
+                        f"已删除 {trajectory_count} 条轨迹 / {operation.get('dataset_name') or '-'}"
                     )
         else:
-            self.statusBar().showMessage(f"宸叉壒閲忓垹闄?{successful_node_count} 涓妭鐐?)
+            self.statusBar().showMessage(f"已批量删除 {successful_node_count} 个节点")
 
     def _show_dataset_tree_context_menu(self, item: ResourceTreeItem, node_type: str, payload: dict, position) -> None:
         selected_delete_entries = self._selected_tree_dataset_delete_entries(item)
         if len(selected_delete_entries) > 1:
             menu = QMenu(self)
-            batch_delete_action = menu.addAction(f"鎵归噺鍒犻櫎鎵€閫夋暟鎹?({len(selected_delete_entries)} 椤?")
+            batch_delete_action = menu.addAction(f"批量删除所选数据 ({len(selected_delete_entries)} 项)")
             selected_action = menu.exec(self.tree_widget.viewport().mapToGlobal(position))
             if selected_action is batch_delete_action:
                 self._delete_tree_payloads([entry["delete_payload"] for entry in selected_delete_entries])
@@ -35526,16 +35520,16 @@ class MainWindow(QMainWindow):
         if node_type == "dataset" and payload.get("dataset_type") in {"horizon", "seismic", "seismic_slice"}:
             menu = QMenu(self)
             if payload.get("dataset_type") == "horizon":
-                property_action = menu.addAction("灞備綅鏄剧ず璁剧疆")
+                property_action = menu.addAction("层位显示设置")
             elif payload.get("dataset_type") == "seismic":
-                slice_action = menu.addAction("鎻愬彇鍦伴渿鍒囩墖")
+                slice_action = menu.addAction("提取地震切片")
             if payload.get("dataset_type") == "seismic_slice":
-                slice_display_action = menu.addAction("鍒囩墖鏄剧ず璁剧疆")
+                slice_display_action = menu.addAction("切片显示设置")
                 menu.addSeparator()
-                slice_move_top_action = menu.addAction("缃《")
-                slice_move_up_action = menu.addAction("涓婄Щ涓€灞?)
-                slice_move_down_action = menu.addAction("涓嬬Щ涓€灞?)
-                slice_move_bottom_action = menu.addAction("缃簳")
+                slice_move_top_action = menu.addAction("置顶")
+                slice_move_up_action = menu.addAction("上移一层")
+                slice_move_down_action = menu.addAction("下移一层")
+                slice_move_bottom_action = menu.addAction("置底")
             if delete_action_spec is not None:
                 menu.addSeparator()
                 delete_action = menu.addAction(action_text)
@@ -35592,7 +35586,7 @@ class MainWindow(QMainWindow):
 
     def _open_inline_section_window(self, dataset_payload: dict, inline_no: int) -> None:
         if not dataset_payload.get("file_path"):
-            QMessageBox.warning(self, "鎻愮ず", "褰撳墠鍦伴渿鏁版嵁娌℃湁鍙敤鐨凷EGY鏂囦欢璺緞銆?)
+            QMessageBox.warning(self, "提示", "当前地震数据没有可用的 SEGY 文件路径。")
             return
 
         project_id = _safe_int(dataset_payload.get("project_id"))
@@ -35625,7 +35619,7 @@ class MainWindow(QMainWindow):
 
     def _open_crossline_section_window(self, dataset_payload: dict, crossline_no: int) -> None:
         if not dataset_payload.get("file_path"):
-            QMessageBox.warning(self, "鎻愮ず", "褰撳墠鍦伴渿鏁版嵁娌℃湁鍙敤鐨凷EGY鏂囦欢璺緞銆?)
+            QMessageBox.warning(self, "提示", "当前地震数据没有可用的 SEGY 文件路径。")
             return
 
         project_id = _safe_int(dataset_payload.get("project_id"))
@@ -35658,7 +35652,7 @@ class MainWindow(QMainWindow):
 
     def _open_arbitrary_line_window(self, dataset_payload: dict, path_points: list[tuple[float, float]]) -> None:
         if not dataset_payload.get("file_path"):
-            QMessageBox.warning(self, "鎻愮ず", "褰撳墠鍦伴渿鏁版嵁娌℃湁鍙敤鐨凷EGY鏂囦欢璺緞銆?)
+            QMessageBox.warning(self, "提示", "当前地震数据没有可用的 SEGY 文件路径。")
             return
 
         project_id = _safe_int(dataset_payload.get("project_id"))
@@ -35741,7 +35735,7 @@ class MainWindow(QMainWindow):
             worker=worker,
             initial_message=initial_message,
             window_title=title,
-            busy_message="褰撳墠宸叉湁鍚庡彴瀵煎叆浠诲姟姝ｅ湪鎵ц锛岃绛夊緟瀹屾垚鍚庡啀缁х画銆?,
+            busy_message="当前已有后台导入任务正在执行，请等待完成后再继续。",
             progress_slot=self._update_import_progress,
             finished_slot=finished_slot,
             failed_slot=failed_slot,
@@ -35758,18 +35752,18 @@ class MainWindow(QMainWindow):
                 project_id=project_id,
                 payload=payload,
             ),
-            "鍦伴渿浣撳鍏ヨ繘搴?,
-            "鍑嗗瀵煎叆鍦伴渿浣?..",
+            "地震体导入进度",
+            "正在准备导入地震体...",
             self._on_import_finished,
             self._on_import_failed,
         ):
             return
 
     def _update_import_progress(self, value: int, message: str) -> None:
-        self._update_progress_dialog("_import_progress_dialog", value, message, "姝ｅ湪鎵ц鍚庡彴瀵煎叆...")
+        self._update_progress_dialog("_import_progress_dialog", value, message, "正在执行后台导入...")
 
     def _on_import_finished(self, result: dict) -> None:
-        self._close_import_progress_dialog("瀵煎叆瀹屾垚", 100)
+        self._close_import_progress_dialog("导入完成", 100)
         project_id = int(result["project_id"])
         had_well_cache = project_id in self._project_well_cache
 
@@ -35780,11 +35774,11 @@ class MainWindow(QMainWindow):
         if had_well_cache:
             self._start_project_well_load(project_id)
         self._apply_visible_wells_to_seismic_page()
-        self.statusBar().showMessage(f"宸插鍏DATASET_META['seismic']['label']}: {result['name']}")
+        self.statusBar().showMessage(f"已导入{DATASET_META['seismic']['label']}: {result['name']}")
 
     def _on_import_failed(self, message: str) -> None:
         self._close_import_progress_dialog()
-        QMessageBox.critical(self, "瀵煎叆澶辫触", f"鍦伴渿浣撳鍏ュけ璐?\n{message}")
+        QMessageBox.critical(self, "导入失败", f"地震体导入失败\n{message}")
 
     def _cleanup_import_thread(self) -> None:
         self._cleanup_worker_task("_import_worker", "_import_thread")
@@ -35797,8 +35791,8 @@ class MainWindow(QMainWindow):
                 project_id=project_id,
                 import_config=import_config,
             ),
-            "鍦伴渿灞備綅瀵煎叆杩涘害",
-            "姝ｅ湪鍑嗗瀵煎叆鍦伴渿灞備綅...",
+            "地震层位导入进度",
+            "正在准备导入地震层位...",
             self._on_horizon_import_finished,
             self._on_horizon_import_failed,
             cancelled_slot=self._on_horizon_import_cancelled,
@@ -35806,7 +35800,7 @@ class MainWindow(QMainWindow):
             return
 
     def _on_horizon_import_finished(self, result: dict) -> None:
-        self._close_import_progress_dialog("瀵煎叆瀹屾垚", 100)
+        self._close_import_progress_dialog("导入完成", 100)
         project_id = int(result["project_id"])
         had_horizon_cache = project_id in self._project_horizon_cache
         has_visible_horizons = bool(self._visible_horizon_ids_by_project.get(project_id))
@@ -35821,15 +35815,15 @@ class MainWindow(QMainWindow):
         if had_horizon_cache or has_visible_horizons:
             self._start_project_horizon_load(project_id)
         self._schedule_visible_horizons_to_section_windows()
-        self.statusBar().showMessage(f"宸插鍏SEISMIC_HORIZON_LABEL}: {result['name']}")
+        self.statusBar().showMessage(f"已导入{SEISMIC_HORIZON_LABEL}: {result['name']}")
 
     def _on_horizon_import_failed(self, message: str) -> None:
         self._close_import_progress_dialog()
-        QMessageBox.critical(self, "瀵煎叆澶辫触", f"鍦伴渿灞備綅瀵煎叆澶辫触\n{message}")
+        QMessageBox.critical(self, "导入失败", f"地震层位导入失败\n{message}")
 
     def _on_horizon_import_cancelled(self) -> None:
         self._close_import_progress_dialog()
-        self.statusBar().showMessage(f"宸插彇娑坽SEISMIC_HORIZON_LABEL}瀵煎叆")
+        self.statusBar().showMessage(f"已取消{SEISMIC_HORIZON_LABEL}导入")
 
     def _start_well_location_import(self, project_id: int, payload: dict) -> None:
         self._start_import_task(
@@ -35839,14 +35833,14 @@ class MainWindow(QMainWindow):
                 project_id=project_id,
                 payload=payload,
             ),
-            "浜曚綅瀵煎叆杩涘害",
-            "姝ｅ湪鍑嗗瀵煎叆浜曚綅鏁版嵁...",
+            "井位导入进度",
+            "正在准备导入井位数据...",
             self._on_well_location_import_finished,
             self._on_well_location_import_failed,
         )
 
     def _on_well_location_import_finished(self, result: dict) -> None:
-        self._close_import_progress_dialog("瀵煎叆瀹屾垚", 100)
+        self._close_import_progress_dialog("导入完成", 100)
         project_id = int(result.get("project_id", 0))
         for dataset_id in result.get("removed_dataset_ids", []):
             self._remove_dataset_well_visibility(project_id, int(dataset_id))
@@ -35858,11 +35852,11 @@ class MainWindow(QMainWindow):
         self.refresh_workspace_dashboard()
         self._select_project_in_tree(project_id)
         self._start_project_well_load(project_id)
-        self.statusBar().showMessage(f"宸插鍏ヤ簳浣嶄俊鎭? {result.get('name', '-')}")
+        self.statusBar().showMessage(f"已导入井位信息: {result.get('name', '-')}")
 
     def _on_well_location_import_failed(self, message: str) -> None:
         self._close_import_progress_dialog()
-        QMessageBox.critical(self, "浜曚綅瀵煎叆澶辫触", f"浜曚綅瀵煎叆澶辫触:\n{message}")
+        QMessageBox.critical(self, "井位导入失败", f"井位导入失败:\n{message}")
 
     def _start_stratigraphy_import(self, project_id: int, payload: dict) -> None:
         self._start_import_task(
@@ -35872,23 +35866,23 @@ class MainWindow(QMainWindow):
                 project_id=project_id,
                 payload=payload,
             ),
-            "鍦拌川鍒嗗眰瀵煎叆杩涘害",
-            "姝ｅ湪鍑嗗瀵煎叆鍦拌川鍒嗗眰鏁版嵁...",
+            "地质分层导入进度",
+            "正在准备导入地质分层数据...",
             self._on_stratigraphy_import_finished,
             self._on_stratigraphy_import_failed,
         )
 
     def _on_stratigraphy_import_finished(self, result: dict) -> None:
-        self._close_import_progress_dialog("瀵煎叆瀹屾垚", 100)
+        self._close_import_progress_dialog("导入完成", 100)
         project_id = int(result.get("project_id", 0))
         self.refresh_tree()
         self.refresh_workspace_dashboard()
         self._select_project_in_tree(project_id)
-        self.statusBar().showMessage(f"宸插鍏STRATIGRAPHY_LABEL}: {result.get('name', '-')}")
+        self.statusBar().showMessage(f"已导入{STRATIGRAPHY_LABEL}: {result.get('name', '-')}")
 
     def _on_stratigraphy_import_failed(self, message: str) -> None:
         self._close_import_progress_dialog()
-        QMessageBox.critical(self, f"{STRATIGRAPHY_LABEL}瀵煎叆澶辫触", f"{STRATIGRAPHY_LABEL}瀵煎叆澶辫触:\n{message}")
+        QMessageBox.critical(self, f"{STRATIGRAPHY_LABEL}导入失败", f"{STRATIGRAPHY_LABEL}导入失败:\n{message}")
 
     def _start_well_trajectory_import(self, project_id: int, payload: dict) -> None:
         self._start_import_task(
@@ -35898,14 +35892,14 @@ class MainWindow(QMainWindow):
                 project_id=project_id,
                 payload=payload,
             ),
-            "浜曡建杩瑰鍏ヨ繘搴?,
-            "姝ｅ湪鍑嗗瀵煎叆浜曡建杩?..",
+            "井轨迹导入进度",
+            "正在准备导入井轨迹...",
             self._on_well_trajectory_import_finished,
             self._on_well_trajectory_import_failed,
         )
 
     def _on_well_trajectory_import_finished(self, result: dict) -> None:
-        self._close_import_progress_dialog("瀵煎叆瀹屾垚", 100)
+        self._close_import_progress_dialog("导入完成", 100)
         project_id = int(result.get("project_id", 0))
         self._invalidate_project_trajectory_cache(project_id)
         self.refresh_tree()
@@ -35913,11 +35907,11 @@ class MainWindow(QMainWindow):
         self._select_project_in_tree(project_id)
         if project_id in self._project_well_cache:
             self._start_project_well_load(project_id)
-        self.statusBar().showMessage(f"宸插鍏ヤ簳杞ㄨ抗: {result.get('name', '-')}")
+        self.statusBar().showMessage(f"已导入井轨迹: {result.get('name', '-')}")
 
     def _on_well_trajectory_import_failed(self, message: str) -> None:
         self._close_import_progress_dialog()
-        QMessageBox.critical(self, "浜曡建杩瑰鍏ュけ璐?, f"浜曡建杩瑰鍏ュけ璐?\n{message}")
+        QMessageBox.critical(self, "井轨迹导入失败", f"井轨迹导入失败:\n{message}")
 
     def _start_well_log_import(
         self,
@@ -35935,14 +35929,14 @@ class MainWindow(QMainWindow):
                 parse_failure_lines=parse_failure_lines,
                 import_mode=import_mode,
             ),
-            "娴嬩簳瀵煎叆杩涘害",
-            "姝ｅ湪鍑嗗瀵煎叆娴嬩簳鏁版嵁...",
+            "测井导入进度",
+            "正在准备导入测井数据...",
             self._on_well_log_import_finished,
             self._on_well_log_import_failed,
         )
 
     def _on_well_log_import_finished(self, result: dict) -> None:
-        self._close_import_progress_dialog("瀵煎叆瀹屾垚", 100)
+        self._close_import_progress_dialog("导入完成", 100)
         project_id = int(result.get("project_id", 0))
         imported_count = int(result.get("imported_count", 0) or 0)
         imported_well_names = [str(name) for name in result.get("imported_well_names", []) if str(name).strip()]
@@ -35958,44 +35952,44 @@ class MainWindow(QMainWindow):
             if project_id in self._project_well_cache:
                 self._start_project_well_load(project_id)
 
-        summary_lines = [f"鎴愬姛瀵煎叆 {imported_count} 涓祴浜曟枃浠躲€?]
+        summary_lines = [f"成功导入 {imported_count} 个测井文件。"]
         if imported_well_names:
-            summary_lines.append(f"瀵煎叆浜曞彿锛歿'銆?.join(imported_well_names[:12])}")
+            summary_lines.append(f"导入井号：{'、'.join(imported_well_names[:12])}")
         if unmatched_lines:
             summary_lines.append("")
-            summary_lines.append("浠ヤ笅鏂囦欢鍥犱簳鍙锋湭涓庡伐鍖轰弗鏍煎尮閰嶈€屾湭瀵煎叆锛?)
+            summary_lines.append("以下文件因井号未与工区严格匹配而未导入：")
             summary_lines.extend(unmatched_lines[:20])
             if len(unmatched_lines) > 20:
-                summary_lines.append(f"... 鍙︽湁 {len(unmatched_lines) - 20} 涓枃浠舵湭瀵煎叆")
+                summary_lines.append(f"... 鍙︽湁 {len(unmatched_lines) - 20} 涓枃浠舵湭导入")
         if parse_failure_lines:
             summary_lines.append("")
-            summary_lines.append("浠ヤ笅鏂囦欢瑙ｆ瀽澶辫触锛?)
+            summary_lines.append("以下文件解析失败：")
             summary_lines.extend(parse_failure_lines[:20])
             if len(parse_failure_lines) > 20:
-                summary_lines.append(f"... 鍙︽湁 {len(parse_failure_lines) - 20} 涓枃浠跺け璐?)
+                summary_lines.append(f"... 另有 {len(parse_failure_lines) - 20} 个文件失败")
         if failure_lines:
             summary_lines.append("")
-            summary_lines.append("浠ヤ笅鏂囦欢鍐欏叆澶辫触锛?)
+            summary_lines.append("以下文件写入失败：")
             summary_lines.extend(failure_lines[:20])
             if len(failure_lines) > 20:
-                summary_lines.append(f"... 鍙︽湁 {len(failure_lines) - 20} 涓枃浠跺け璐?)
+                summary_lines.append(f"... 另有 {len(failure_lines) - 20} 个文件失败")
 
         if imported_count > 0 and not unmatched_lines and not parse_failure_lines and not failure_lines:
-            QMessageBox.information(self, "娴嬩簳瀵煎叆瀹屾垚", "\n".join(summary_lines))
+            QMessageBox.information(self, "测井导入完成", "\n".join(summary_lines))
         else:
-            QMessageBox.warning(self, "娴嬩簳瀵煎叆缁撴灉", "\n".join(summary_lines))
+            QMessageBox.warning(self, "测井导入结果", "\n".join(summary_lines))
 
         if imported_count > 0:
-            self.statusBar().showMessage(f"宸插鍏ユ祴浜曟暟鎹? {imported_count} 涓枃浠?)
+            self.statusBar().showMessage(f"已导入测井数据 {imported_count} 个文件")
 
     def _on_well_log_import_failed(self, message: str) -> None:
         self._close_import_progress_dialog()
-        QMessageBox.critical(self, "娴嬩簳瀵煎叆澶辫触", f"娴嬩簳瀵煎叆澶辫触:\n{message}")
+        QMessageBox.critical(self, "测井导入失败", f"测井导入失败:\n{message}")
 
     def add_dataset(self, dataset_type: str) -> None:
         current_project = self.db.get_project(self.current_project_id) if self.current_project_id is not None else None
         if current_project is None:
-            QMessageBox.information(self, "鎻愮ず", "璇峰厛鏂板缓宸ュ尯锛屾垨閫氳繃鈥滄枃浠?-> 鎵撳紑宸ュ尯鈥濋€夋嫨褰撳墠宸ュ尯銆?)
+            QMessageBox.information(self, "提示", "请先新建工区，或通过“文件 -> 打开工区”选择当前工区。")
             return
 
         project_id = int(current_project["id"])
@@ -36016,7 +36010,7 @@ class MainWindow(QMainWindow):
         if dataset_type == "well_location":
             file_path, _ = QFileDialog.getOpenFileName(
                 self,
-                "閫夋嫨浜曚綅淇℃伅鏂囦欢",
+                "选择井位信息文件",
                 "",
                 "ASCII/CSV Files (*.csv *.txt *.dat);;All Files (*.*)",
             )
@@ -36038,7 +36032,7 @@ class MainWindow(QMainWindow):
             try:
                 stored_payload = _prepare_well_location_storage(self.workspace_root, int(project_id), payload)
             except Exception as exc:
-                QMessageBox.warning(self, "浜曚綅瀵煎叆澶辫触", f"浜曚綅缂撳瓨鍐欏叆澶辫触锛歕n{exc}")
+                QMessageBox.warning(self, "井位导入失败", f"井位缓存写入失败：\n{exc}")
                 return
 
             if payload.get("mode") == "overwrite":
@@ -36055,13 +36049,13 @@ class MainWindow(QMainWindow):
             self._invalidate_project_trajectory_cache(int(project_id))
             self.refresh_tree()
             self.refresh_workspace_dashboard()
-            self.statusBar().showMessage(f"宸插鍏ヤ簳浣嶄俊鎭? {payload['name']}")
+            self.statusBar().showMessage(f"已导入井位信息: {payload['name']}")
             return
 
         if dataset_type == "well_trajectory":
             file_path, _ = QFileDialog.getOpenFileName(
                 self,
-                "閫夋嫨浜曡建杩规枃浠?,
+                "选择井轨迹文件",
                 "",
                 "ASCII/CSV Files (*.csv *.txt *.dat);;All Files (*.*)",
             )
@@ -36097,7 +36091,7 @@ class MainWindow(QMainWindow):
                 payload = _hydrate_well_trajectory_payload_with_wellheads_v2(payload, wellhead_lookup)
                 stored_payload = _prepare_well_trajectory_storage(self.workspace_root, int(project_id), payload)
             except Exception as exc:
-                QMessageBox.warning(self, "浜曡建杩瑰鍏ュけ璐?, f"浜曡建杩圭紦瀛樺啓鍏ュけ璐ワ細\n{exc}")
+                QMessageBox.warning(self, "井轨迹导入失败", f"井轨迹缓存写入失败：\n{exc}")
                 return
 
             if payload.get("mode") == "overwrite":
@@ -36111,13 +36105,13 @@ class MainWindow(QMainWindow):
             self._invalidate_project_trajectory_cache(int(project_id))
             self.refresh_tree()
             self.refresh_workspace_dashboard()
-            self.statusBar().showMessage(f"宸插鍏ヤ簳杞ㄨ抗: {payload['name']}")
+            self.statusBar().showMessage(f"已导入井轨迹: {payload['name']}")
             return
 
         if dataset_type == "well_log":
             file_paths, _ = QFileDialog.getOpenFileNames(
                 self,
-                "閫夋嫨娴嬩簳鏂囦欢",
+                "选择测井文件",
                 "",
                 WELL_LOG_FILE_FILTER,
             )
@@ -36127,7 +36121,7 @@ class MainWindow(QMainWindow):
             project_wells = self._collect_project_wells(int(project_id), use_cache_only=True)
             if not project_wells:
                 self._start_project_well_load(int(project_id))
-                QMessageBox.information(self, "鎻愮ず", "姝ｅ湪鍚庡彴鍑嗗宸ュ尯浜曚綅鍖归厤淇℃伅锛岃绋嶅€欏悗鍐嶅鍏ユ祴浜曟暟鎹€?)
+                QMessageBox.information(self, "提示", "正在后台准备工区井位匹配信息，请稍后再导入测井数据。")
                 return
             project_well_lookup: dict[str, str] = {}
             for well in project_wells:
@@ -36137,7 +36131,7 @@ class MainWindow(QMainWindow):
                     project_well_lookup[normalized_well_name] = well_name
 
             if not project_well_lookup:
-                QMessageBox.information(self, "鎻愮ず", "褰撳墠宸ュ尯娌℃湁浜曚綅淇℃伅锛屾棤娉曟寜浜曞彿鍖归厤瀵煎叆娴嬩簳鏁版嵁銆?)
+                QMessageBox.information(self, "提示", "当前工区没有井位信息，无法按井号匹配导入测井数据。")
                 return
 
             dialog = WellLogImportMatchDialog(file_paths, project_well_lookup, self)
@@ -36170,7 +36164,7 @@ class MainWindow(QMainWindow):
                     detected_well_name = str(getattr(prepared_item, "detected_well_name", "") or "").strip() or "-"
                     unmatched_lines.append(
                         f"- {os.path.basename(str(getattr(prepared_item, 'source_path', '') or ''))}: "
-                        f"宸ュ尯涓棤浜曞彿鈥渰unresolved_name}鈥濓紙璇嗗埆浜曞彿锛歿detected_well_name}锛?
+                        f"工区中无井号“{unresolved_name}”（识别井号：{detected_well_name}）"
                     )
                     continue
                 try:
@@ -36194,41 +36188,41 @@ class MainWindow(QMainWindow):
                 self.refresh_tree()
                 self.refresh_workspace_dashboard()
 
-            summary_lines = [f"鎴愬姛瀵煎叆 {imported_count} 涓祴浜曟枃浠躲€?]
+            summary_lines = [f"成功导入 {imported_count} 个测井文件。"]
             if imported_well_names:
-                summary_lines.append(f"瀵煎叆浜曞彿锛歿'銆?.join(imported_well_names[:12])}")
+                summary_lines.append(f"导入井号：{'、'.join(imported_well_names[:12])}")
             if unmatched_lines:
                 summary_lines.append("")
-                summary_lines.append("浠ヤ笅鏂囦欢鍥犱簳鍙锋湭涓庡伐鍖轰弗鏍煎尮閰嶈€屾湭瀵煎叆锛?)
+                summary_lines.append("以下文件因井号未与工区严格匹配而未导入：")
                 summary_lines.extend(unmatched_lines[:20])
                 if len(unmatched_lines) > 20:
-                    summary_lines.append(f"... 鍙︽湁 {len(unmatched_lines) - 20} 涓枃浠舵湭瀵煎叆")
+                    summary_lines.append(f"... 鍙︽湁 {len(unmatched_lines) - 20} 涓枃浠舵湭导入")
             if parse_failure_lines:
                 summary_lines.append("")
-                summary_lines.append("浠ヤ笅鏂囦欢瑙ｆ瀽澶辫触锛?)
+                summary_lines.append("以下文件解析失败：")
                 summary_lines.extend(parse_failure_lines[:20])
                 if len(parse_failure_lines) > 20:
-                    summary_lines.append(f"... 鍙︽湁 {len(parse_failure_lines) - 20} 涓枃浠跺け璐?)
+                    summary_lines.append(f"... 另有 {len(parse_failure_lines) - 20} 个文件失败")
             if failure_lines:
                 summary_lines.append("")
-                summary_lines.append("浠ヤ笅鏂囦欢鍐欏叆澶辫触锛?)
+                summary_lines.append("以下文件写入失败：")
                 summary_lines.extend(failure_lines[:20])
                 if len(failure_lines) > 20:
-                    summary_lines.append(f"... 鍙︽湁 {len(failure_lines) - 20} 涓枃浠跺け璐?)
+                    summary_lines.append(f"... 另有 {len(failure_lines) - 20} 个文件失败")
 
             if imported_count > 0 and not unmatched_lines and not parse_failure_lines and not failure_lines:
-                QMessageBox.information(self, "娴嬩簳瀵煎叆瀹屾垚", "\n".join(summary_lines))
+                QMessageBox.information(self, "测井导入完成", "\n".join(summary_lines))
             else:
-                QMessageBox.warning(self, "娴嬩簳瀵煎叆缁撴灉", "\n".join(summary_lines))
+                QMessageBox.warning(self, "测井导入结果", "\n".join(summary_lines))
 
             if imported_count > 0:
-                self.statusBar().showMessage(f"宸插鍏ユ祴浜曟暟鎹? {imported_count} 涓枃浠?)
+                self.statusBar().showMessage(f"已导入测井数据 {imported_count} 个文件")
             return
 
         if dataset_type == "stratigraphy":
             file_path, _ = QFileDialog.getOpenFileName(
                 self,
-                f"閫夋嫨{STRATIGRAPHY_LABEL}鏂囦欢",
+                f"选择{STRATIGRAPHY_LABEL}文件",
                 "",
                 "ASCII/CSV Files (*.csv *.txt *.dat);;All Files (*.*)",
             )
@@ -36249,12 +36243,12 @@ class MainWindow(QMainWindow):
 
         if dataset_type == "horizon":
             if self._import_thread is not None:
-                QMessageBox.information(self, "鎻愮ず", "褰撳墠宸叉湁鍚庡彴瀵煎叆浠诲姟姝ｅ湪鎵ц锛岃绛夊緟瀹屾垚鍚庡啀缁х画銆?)
+                QMessageBox.information(self, "提示", "当前已有后台导入任务正在执行，请等待完成后再继续。")
                 return
 
             file_path, _ = QFileDialog.getOpenFileName(
                 self,
-                "閫夋嫨鍦伴渿灞備綅鏁版嵁鏂囦欢",
+                "选择地震层位数据文件",
                 "",
                 "ASCII/Surface Files (*.csv *.txt *.dat *.xyz *.grd);;All Files (*.*)",
             )
@@ -36296,7 +36290,7 @@ class MainWindow(QMainWindow):
         }
         file_path, _ = QFileDialog.getOpenFileName(
             self,
-            f"閫夋嫨{DATASET_META[dataset_type]['label']}鏂囦欢",
+            f"选择{DATASET_META[dataset_type]['label']}文件",
             "",
             filter_map[dataset_type],
         )
@@ -36325,13 +36319,13 @@ class MainWindow(QMainWindow):
         self.db.add_dataset(dataset_type, int(project_id), resolved_name, file_path)
         self.refresh_tree()
         self.refresh_workspace_dashboard()
-        self.statusBar().showMessage(f"宸插鍏DATASET_META[dataset_type]['label']}: {resolved_name}")
+        self.statusBar().showMessage(f"已导入{DATASET_META[dataset_type]['label']}: {resolved_name}")
         return
 
         name, ok = QInputDialog.getText(
             self,
-            f"瀵煎叆{DATASET_META[dataset_type]['label']}",
-            "璇疯緭鍏ユ暟鎹悕绉?,
+            f"导入{DATASET_META[dataset_type]['label']}",
+            "请输入数据名称:",
         )
         if not ok or not name.strip():
             return
@@ -36346,7 +36340,7 @@ class MainWindow(QMainWindow):
         }
         file_path, _ = QFileDialog.getOpenFileName(
             self,
-            f"閫夋嫨{DATASET_META[dataset_type]['label']}鏂囦欢",
+            f"选择{DATASET_META[dataset_type]['label']}文件",
             "",
             filter_map[dataset_type],
         )
@@ -36355,49 +36349,49 @@ class MainWindow(QMainWindow):
 
         self.db.add_dataset(dataset_type, int(project_id), name.strip(), file_path)
         self.refresh_tree()
-        self.statusBar().showMessage(f"宸插鍏DATASET_META[dataset_type]['label']}: {name.strip()}")
+        self.statusBar().showMessage(f"已导入{DATASET_META[dataset_type]['label']}: {name.strip()}")
 
     def reset_layout(self) -> None:
         self.refresh_tree()
-        self.statusBar().showMessage("宸查噸缃竷灞€")
+        self.statusBar().showMessage("已重置布局")
 
     def show_database_location(self) -> None:
-        QMessageBox.information(self, "鏁版嵁搴撲綅缃?, self.db_path)
+        QMessageBox.information(self, "数据库位置", self.db_path)
 
     def show_about(self) -> None:
         QMessageBox.information(
             self,
-            "鍏充簬",
-            "鍦扮悆鐗╃悊鍦伴渿鏁版嵁鏌ョ湅鍙婅В閲婄郴缁焅n\n"
-            "鍔熻兘鍘熷瀷:\n"
-            f"1. SQLite 鏁版嵁搴撶鐞嗗伐鍖恒€佸湴闇囥€佹祴浜曘€佺敓浜у拰{SEISMIC_HORIZON_LABEL}\n"
-            "2. 宸︿晶鏍戝舰鍒楄〃缁熶竴娴忚鏁版嵁瀵硅薄\n"
-            "3. 鍙充晶鍥惧舰绐楀彛鑱斿姩鏄剧ず涓嶅悓鏁版嵁绫诲瀷鐨勯瑙堝浘",
+            "关于",
+            "地球物理地震数据查看及解释系统\n\n"
+            "功能原型:\n"
+            f"1. SQLite 数据库管理工区、地震、测井、生产和{SEISMIC_HORIZON_LABEL}\n"
+            "2. 左侧树形列表统一浏览数据对象\n"
+            "3. 右侧图形窗口联动显示不同数据类型的预览图",
         )
 
     def closeEvent(self, event) -> None:
         if self._import_thread is not None:
-            QMessageBox.information(self, "鎻愮ず", "姝ｅ湪鎵ц鍚庡彴瀵煎叆浠诲姟锛岃绛夊緟瀵煎叆瀹屾垚鍚庡啀鍏抽棴涓荤獥鍙ｃ€?)
+            QMessageBox.information(self, "提示", "正在执行后台导入任务，请等待导入完成后再关闭主窗口。")
             event.ignore()
             return
         if self._has_dataset_preview_jobs():
-            QMessageBox.information(self, "鎻愮ず", "浠嶆湁鍚庡彴鏁版嵁棰勮浠诲姟姝ｅ湪鎵ц锛岃绛夊緟鍔犺浇瀹屾垚鍚庡啀鍏抽棴涓荤獥鍙ｃ€?)
+            QMessageBox.information(self, "提示", "仍有后台数据预览任务正在执行，请等待加载完成后再关闭主窗口。")
             event.ignore()
             return
         if self._well_load_thread is not None:
-            QMessageBox.information(self, "鎻愮ず", "姝ｅ湪鍚庡彴鍔犺浇浜曚綅淇℃伅锛岃绛夊緟鍔犺浇瀹屾垚鍚庡啀鍏抽棴涓荤獥鍙ｃ€?)
+            QMessageBox.information(self, "提示", "正在后台加载井位信息，请等待加载完成后再关闭主窗口。")
             event.ignore()
             return
         if self._horizon_load_thread is not None:
-            QMessageBox.information(self, "鎻愮ず", "姝ｅ湪鍚庡彴鍔犺浇鍦伴渿灞備綅缂撳瓨锛岃绛夊緟鍔犺浇瀹屾垚鍚庡啀鍏抽棴涓荤獥鍙ｃ€?)
+            QMessageBox.information(self, "提示", "正在后台加载地震层位缓存，请等待加载完成后再关闭主窗口。")
             event.ignore()
             return
         if self._synthetic_record_thread is not None:
-            QMessageBox.information(self, "鎻愮ず", "鍚堟垚璁板綍姝ｅ湪鍚庡彴璁＄畻锛岃绛夊緟璁＄畻瀹屾垚鍚庡啀鍏抽棴涓荤獥鍙ｃ€?)
+            QMessageBox.information(self, "提示", "合成记录正在后台计算，请等待计算完成后再关闭主窗口。")
             event.ignore()
             return
         if self._wavelet_extract_thread is not None:
-            QMessageBox.information(self, "鎻愮ず", "鍦伴渿瀛愭尝鎻愬彇姝ｅ湪鍚庡彴璁＄畻锛岃绛夊緟璁＄畻瀹屾垚鍚庡啀鍏抽棴涓荤獥鍙ｃ€?)
+            QMessageBox.information(self, "提示", "地震子波提取正在后台计算，请等待计算完成后再关闭主窗口。")
             event.ignore()
             return
         self._resource_tree_controller.save_current_session()
@@ -36407,7 +36401,7 @@ class MainWindow(QMainWindow):
 
 def main() -> None:
     app = QApplication(sys.argv)
-    app.setApplicationName("鍦扮悆鐗╃悊鍦伴渿鏁版嵁鏌ョ湅鍙婅В閲婄郴缁?)
+    app.setApplicationName("地球物理地震数据查看及解释系统")
     win = MainWindow()
     win.show()
     sys.exit(app.exec())
